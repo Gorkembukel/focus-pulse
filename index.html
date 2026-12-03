@@ -39,7 +39,7 @@
 </head>
 <body class="min-h-screen antialiased selection:bg-indigo-500 selection:text-white">
 
-    <!-- AUTH SCREEN (Giriş Yapılmadığında Görünür) -->
+    <!-- AUTH SCREEN -->
     <div id="auth-view" class="hidden min-h-screen flex items-center justify-center p-4">
         <div class="max-w-md w-full bg-card border border-border rounded-2xl p-8 text-center shadow-2xl">
             <div class="w-14 h-14 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl flex items-center justify-center mx-auto mb-6 text-indigo-400">
@@ -53,6 +53,7 @@
                 <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>
                 Google ile Devam Et
             </button>
+            <div id="auth-error-box" class="hidden mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs text-left break-words"></div>
         </div>
     </div>
 
@@ -82,7 +83,7 @@
             </div>
         </header>
 
-        <!-- Nudge / Toz Alma Önerisi Banner -->
+        <!-- Nudge Banner -->
         <div id="nudge-container" class="mt-6 hidden"></div>
 
         <!-- Özet İstatistikler & Denge Çubuğu -->
@@ -213,8 +214,8 @@
     <!-- APPLICATION SCRIPT (OOP & SOLID ARCHITECTURE) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-        import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, getDocs, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
         // ============================================================================
         // 1. DOMAIN LAYER (Single Responsibility: Saf İş Mantığı ve Hesaplamalar)
@@ -228,17 +229,15 @@
                 this.totalCount = Number(totalCount) || 0;
                 this.lastEngagedAt = lastEngagedAt ? new Date(lastEngagedAt) : null;
                 this.isPinned = Boolean(isPinned);
-                this.logs = logs; // { date: Date, note: string }[]
+                this.logs = logs;
             }
 
-            /** Son etkileşimden bu yana geçen tam gün sayısını döndürür */
             getDaysSinceLastEngagement(referenceDate = new Date()) {
-                if (!this.lastEngagedAt) return null; // Hiç uğraşılmamış
+                if (!this.lastEngagedAt) return null;
                 const diffTime = Math.abs(referenceDate - this.lastEngagedAt);
                 return Math.floor(diffTime / (1000 * 60 * 60 * 24));
             }
 
-            /** İdeal ritme göre soğuma (decay) durumunu hesaplar */
             getDecayStatus(referenceDate = new Date()) {
                 const days = this.getDaysSinceLastEngagement(referenceDate);
                 
@@ -259,7 +258,6 @@
                 }
             }
 
-            /** İnsan okunabilir süre metni */
             getFormattedLastSeen(referenceDate = new Date()) {
                 const days = this.getDaysSinceLastEngagement(referenceDate);
                 if (days === null) return 'Henüz hiç gündem olmadı';
@@ -326,7 +324,7 @@
 
             async logEngagement(userId, area, note = '') {
                 const now = new Date();
-                const updatedLogs = [{ date: now, note: note.trim() }, ...area.logs].slice(0, 30); // Son 30 logu tut
+                const updatedLogs = [{ date: now, note: note.trim() }, ...area.logs].slice(0, 30);
                 const newCount = area.totalCount + 1;
 
                 const docRef = doc(this.db, `users/${userId}/domains`, area.id);
@@ -359,11 +357,7 @@
         class InsightEngine {
             static getMostNeglected(areas) {
                 if (!areas.length) return null;
-                return [...areas].sort((a, b) => {
-                    const ratioA = a.getDecayStatus().ratio;
-                    const ratioB = b.getDecayStatus().ratio;
-                    return ratioB - ratioA;
-                })[0];
+                return [...areas].sort((a, b) => b.getDecayStatus().ratio - a.getDecayStatus().ratio)[0];
             }
 
             static sortAreas(areas, criteria) {
@@ -396,16 +390,40 @@
         }
 
         // ============================================================================
-        // 4. AUTH SERVICE (Single Responsibility: Kimlik Doğrulama)
+        // 4. AUTH SERVICE (Popup + Redirect Fallback & Hata Raporlama)
         // ============================================================================
         class AuthService {
             constructor(auth) {
                 this.auth = auth;
                 this.provider = new GoogleAuthProvider();
+                this.provider.setCustomParameters({ prompt: 'select_account' });
             }
 
-            login() {
-                return signInWithPopup(this.auth, this.provider);
+            async login() {
+                const errorBox = document.getElementById('auth-error-box');
+                errorBox.classList.add('hidden');
+                try {
+                    await signInWithPopup(this.auth, this.provider);
+                } catch (error) {
+                    console.error("Popup giriş hatası:", error.code, error.message);
+                    if (error.code === 'auth/popup-blocked' || error.code === 'auth/cancelled-popup-request') {
+                        await signInWithRedirect(this.auth, this.provider);
+                    } else {
+                        errorBox.textContent = `Giriş Hatası (${error.code}): ${error.message}`;
+                        errorBox.classList.remove('hidden');
+                    }
+                }
+            }
+
+            async handleRedirectResult() {
+                const errorBox = document.getElementById('auth-error-box');
+                try {
+                    await getRedirectResult(this.auth);
+                } catch (error) {
+                    console.error("Redirect giriş hatası:", error.code, error.message);
+                    errorBox.textContent = `Yönlendirme Hatası (${error.code}): ${error.message}`;
+                    errorBox.classList.remove('hidden');
+                }
             }
 
             logout() {
@@ -447,7 +465,6 @@
                 document.getElementById('btn-login').addEventListener('click', () => this.callbacks.onLogin());
                 document.getElementById('btn-logout').addEventListener('click', () => this.callbacks.onLogout());
                 
-                // New Area Modal
                 document.getElementById('btn-open-modal').addEventListener('click', () => this.toggleModal('area-modal', true));
                 document.getElementById('btn-close-modal').addEventListener('click', () => this.toggleModal('area-modal', false));
                 document.getElementById('btn-cancel-modal').addEventListener('click', () => this.toggleModal('area-modal', false));
@@ -464,7 +481,6 @@
                     }
                 });
 
-                // Check-in Modal
                 document.getElementById('btn-close-checkin').addEventListener('click', () => this.toggleModal('checkin-modal', false));
                 document.getElementById('checkin-form').addEventListener('submit', (e) => {
                     e.preventDefault();
@@ -475,7 +491,6 @@
                     this.toggleModal('checkin-modal', false);
                 });
 
-                // Sort
                 this.elements.sortSelect.addEventListener('change', (e) => this.callbacks.onSortChange(e.target.value));
             }
 
@@ -526,7 +541,6 @@
 
                 this.elements.emptyState.classList.add('hidden');
 
-                // Pinned Areas
                 const pinned = areas.filter(a => a.isPinned);
                 if (pinned.length > 0) {
                     this.elements.pinnedSection.classList.remove('hidden');
@@ -535,7 +549,6 @@
                     this.elements.pinnedSection.classList.add('hidden');
                 }
 
-                // All Areas Sorted
                 const sorted = InsightEngine.sortAreas(areas, sortCriteria);
                 this.elements.areasGrid.innerHTML = sorted.map(a => this._createCardHTML(a)).join('');
 
@@ -555,7 +568,6 @@
                     this.elements.statNeglectedDays.textContent = '-';
                 }
 
-                // Balance Bar
                 const dist = InsightEngine.calculateDistribution(areas);
                 if (dist.length === 0) {
                     this.elements.balanceBar.innerHTML = '';
@@ -689,8 +701,9 @@
                 });
             }
 
-            init() {
+            async init() {
                 lucide.createIcons();
+                await this.authService.handleRedirectResult();
                 this.authService.onUserChange(async (user) => {
                     this.currentUser = user;
                     if (user) {
@@ -742,12 +755,12 @@
         // 7. BOOTSTRAP & FIREBASE CONFIGURATION
         // ============================================================================
         const firebaseConfig = {
-            apiKey: "BURAYA_API_KEY_GELECEK",
-            authDomain: "PROJE_ID.firebaseapp.com",
-            projectId: "PROJE_ID",
-            storageBucket: "PROJE_ID.appspot.com",
-            messagingSenderId: "SENDER_ID",
-            appId: "APP_ID"
+            apiKey: "AIzaSyC3r1G85nuWWa77CHmGvQlLxYTGsnNr_Mk",
+  authDomain: "focuspl-82330.firebaseapp.com",
+  projectId: "focuspl-82330",
+  storageBucket: "focuspl-82330.firebasestorage.app",
+  messagingSenderId: "954396044349",
+  appId: "1:954396044349:web:3bcff11c18935472790e54"
         };
 
         const firebaseApp = initializeApp(firebaseConfig);
