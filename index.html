@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FocusPulse | Çok Alanlı Ritim & İlerleme Takibi</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+                    colors: {
+                        surface: '#12141a',
+                        card: '#191c24',
+                        border: '#262a36'
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Google Fonts & Lucide Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body { background-color: #0d0f14; color: #e2e8f0; }
+        .decay-fresh { border-color: rgba(16, 185, 129, 0.4); box-shadow: 0 0 20px -10px rgba(16, 185, 129, 0.3); }
+        .decay-normal { border-color: rgba(59, 130, 246, 0.3); }
+        .decay-cooling { border-color: rgba(245, 158, 11, 0.35); opacity: 0.92; }
+        .decay-dusty { border-color: rgba(100, 116, 139, 0.25); opacity: 0.72; filter: grayscale(35%); }
+        .decay-dusty:hover { opacity: 1; filter: grayscale(0%); }
+        .transition-all-smooth { transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-500 selection:text-white">
+
+    <!-- AUTH SCREEN (Giriş Yapılmadığında Görünür) -->
+    <div id="auth-view" class="hidden min-h-screen flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-card border border-border rounded-2xl p-8 text-center shadow-2xl">
+            <div class="w-14 h-14 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl flex items-center justify-center mx-auto mb-6 text-indigo-400">
+                <i data-lucide="compass" class="w-8 h-8"></i>
+            </div>
+            <h1 class="text-2xl font-bold text-white mb-2">FocusPulse</h1>
+            <p class="text-slate-400 text-sm mb-8 leading-relaxed">
+                Hayatındaki farklı disiplinleri suçluluk duymadan dengede tut. Hangisine en son ne zaman dokunduğunu gör, ritmini koru.
+            </p>
+            <button id="btn-login" class="w-full py-3 px-4 bg-white hover:bg-slate-100 text-slate-900 font-semibold rounded-xl flex items-center justify-center gap-3 transition-all-smooth shadow-lg">
+                <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>
+                Google ile Devam Et
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN APP VIEW -->
+    <div id="app-view" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        
+        <!-- Header -->
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 border-b border-border">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-indigo-500/10 border border-indigo-500/30 rounded-xl flex items-center justify-center text-indigo-400">
+                    <i data-lucide="compass" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-white tracking-tight">FocusPulse</h1>
+                    <p class="text-xs text-slate-400">Çok Alanlı Ritim & İhmal Radarı</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <button id="btn-open-modal" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl flex items-center gap-2 transition-all-smooth shadow-lg shadow-indigo-500/20">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    Yeni Alan Ekle
+                </button>
+                <button id="btn-logout" title="Çıkış Yap" class="p-2 bg-card hover:bg-slate-800 border border-border text-slate-400 hover:text-white rounded-xl transition-all-smooth">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Nudge / Toz Alma Önerisi Banner -->
+        <div id="nudge-container" class="mt-6 hidden"></div>
+
+        <!-- Özet İstatistikler & Denge Çubuğu -->
+        <section class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-card border border-border rounded-2xl p-5">
+                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Toplam Aktif Alan</span>
+                <div class="mt-2 flex items-baseline gap-2">
+                    <span id="stat-total-areas" class="text-3xl font-bold text-white">0</span>
+                    <span class="text-xs text-slate-500">disiplin takipte</span>
+                </div>
+            </div>
+            <div class="bg-card border border-border rounded-2xl p-5">
+                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">En Uzun Süredir Bekleyen</span>
+                <div class="mt-2">
+                    <div id="stat-most-neglected" class="text-lg font-semibold text-amber-400 truncate">-</div>
+                    <div id="stat-neglected-days" class="text-xs text-slate-500 mt-0.5">-</div>
+                </div>
+            </div>
+            <div class="bg-card border border-border rounded-2xl p-5">
+                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Gündem Dağılımı (Toplam Etkileşim)</span>
+                <div id="balance-bar" class="mt-3 h-3 w-full bg-slate-800 rounded-full overflow-hidden flex gap-0.5"></div>
+                <div id="balance-legend" class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-400"></div>
+            </div>
+        </section>
+
+        <!-- Günün Odağı (Pinned Areas) -->
+        <section id="pinned-section" class="mt-8 hidden">
+            <div class="flex items-center gap-2 mb-4">
+                <i data-lucide="pin" class="w-4 h-4 text-indigo-400"></i>
+                <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider">Günün Gündemi (Sabitlenenler)</h2>
+            </div>
+            <div id="pinned-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- Tüm Alanlar -->
+        <section class="mt-8">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="layers" class="w-4 h-4 text-slate-400"></i>
+                    <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider">Tüm Alanlarım</h2>
+                </div>
+                <select id="sort-select" class="bg-card border border-border text-xs text-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-indigo-500">
+                    <option value="neglected">En Uzun Süredir Dokunulmayan</option>
+                    <option value="recent">En Son İlgilenilen</option>
+                    <option value="frequent">En Sık Gündem Olan</option>
+                </select>
+            </div>
+            
+            <div id="areas-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            
+            <!-- Boş Durum -->
+            <div id="empty-state" class="hidden text-center py-16 bg-card/50 border border-dashed border-border rounded-2xl">
+                <p class="text-slate-400 text-sm mb-3">Henüz takip ettiğin bir alan eklemedin.</p>
+                <button onclick="document.getElementById('btn-open-modal').click()" class="text-indigo-400 hover:text-indigo-300 text-sm font-medium">
+                    + İlk alanını oluştur (Örn: Yazılım, CNC, Film)
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- MODAL: Yeni Alan Ekle -->
+    <div id="area-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-card border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="text-lg font-bold text-white">Yeni İlgi Alanı</h3>
+                <button id="btn-close-modal" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="area-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Alan Adı</label>
+                    <input type="text" id="input-name" required placeholder="Örn: CNC, Robotik, Sinema, Genel Kültür..." 
+                           class="w-full bg-surface border border-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">İdeal Tekrar Ritmi (Gün)</label>
+                        <input type="number" id="input-cadence" min="1" max="90" value="7" required
+                               class="w-full bg-surface border border-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                        <span class="text-[11px] text-slate-500 mt-1 block">Kaç günde bir bakmalısın?</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Renk Etiketi</label>
+                        <select id="input-color" class="w-full bg-surface border border-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                            <option value="#6366f1">İndigo (Mor-Mavi)</option>
+                            <option value="#10b981">Zümrüt Yeşili</option>
+                            <option value="#f59e0b">Kehribar Sarısı</option>
+                            <option value="#ec4899">Pembe / Magenta</option>
+                            <option value="#06b6d4">Turkuaz / Cyan</option>
+                            <option value="#f43f5e">Mercan Kırmızısı</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="pt-3 flex justify-end gap-2">
+                    <button type="button" id="btn-cancel-modal" class="px-4 py-2 text-sm text-slate-400 hover:text-white">İptal</button>
+                    <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl">Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Check-in & Geçmiş Loglar -->
+    <div id="checkin-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-card border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="checkin-title" class="text-lg font-bold text-white">Günün Gündemi Yap</h3>
+                <button id="btn-close-checkin" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="checkin-form" class="space-y-4">
+                <input type="hidden" id="checkin-area-id">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Kısa Not (İsteğe Bağlı)</label>
+                    <input type="text" id="checkin-note" placeholder="Ne yaptın? (Boş bırakabilirsin)" 
+                           class="w-full bg-surface border border-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    Bugün İlgilendim Olarak İşaretle
+                </button>
+            </form>
+            
+            <div class="mt-6 pt-4 border-t border-border">
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Son Etkileşim Geçmişi</h4>
+                <ul id="checkin-history-list" class="space-y-2 max-h-40 overflow-y-auto text-xs text-slate-300"></ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- APPLICATION SCRIPT (OOP & SOLID ARCHITECTURE) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, getDocs, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // ============================================================================
+        // 1. DOMAIN LAYER (Single Responsibility: Saf İş Mantığı ve Hesaplamalar)
+        // ============================================================================
+        class DomainArea {
+            constructor({ id, name, color, targetCadenceDays, totalCount = 0, lastEngagedAt = null, isPinned = false, logs = [] }) {
+                this.id = id;
+                this.name = name;
+                this.color = color || '#6366f1';
+                this.targetCadenceDays = Number(targetCadenceDays) || 7;
+                this.totalCount = Number(totalCount) || 0;
+                this.lastEngagedAt = lastEngagedAt ? new Date(lastEngagedAt) : null;
+                this.isPinned = Boolean(isPinned);
+                this.logs = logs; // { date: Date, note: string }[]
+            }
+
+            /** Son etkileşimden bu yana geçen tam gün sayısını döndürür */
+            getDaysSinceLastEngagement(referenceDate = new Date()) {
+                if (!this.lastEngagedAt) return null; // Hiç uğraşılmamış
+                const diffTime = Math.abs(referenceDate - this.lastEngagedAt);
+                return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+            }
+
+            /** İdeal ritme göre soğuma (decay) durumunu hesaplar */
+            getDecayStatus(referenceDate = new Date()) {
+                const days = this.getDaysSinceLastEngagement(referenceDate);
+                
+                if (days === null) {
+                    return { level: 'dusty', label: 'Hiç Başlanmadı', badgeClass: 'bg-slate-800 text-slate-400', cardClass: 'decay-dusty', ratio: 2.0 };
+                }
+                
+                const ratio = days / this.targetCadenceDays;
+
+                if (ratio <= 0.5) {
+                    return { level: 'fresh', label: 'Taze / Aktif', badgeClass: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20', cardClass: 'decay-fresh', ratio };
+                } else if (ratio <= 1.0) {
+                    return { level: 'normal', label: 'Ritminde', badgeClass: 'bg-blue-500/10 text-blue-400 border border-blue-500/20', cardClass: 'decay-normal', ratio };
+                } else if (ratio <= 1.8) {
+                    return { level: 'cooling', label: 'Soğuyor', badgeClass: 'bg-amber-500/10 text-amber-400 border border-amber-500/20', cardClass: 'decay-cooling', ratio };
+                } else {
+                    return { level: 'dusty', label: 'Paslanmış / İhmal', badgeClass: 'bg-rose-500/10 text-rose-400 border border-rose-500/20', cardClass: 'decay-dusty', ratio };
+                }
+            }
+
+            /** İnsan okunabilir süre metni */
+            getFormattedLastSeen(referenceDate = new Date()) {
+                const days = this.getDaysSinceLastEngagement(referenceDate);
+                if (days === null) return 'Henüz hiç gündem olmadı';
+                if (days === 0) return 'Bugün ilgilenildi';
+                if (days === 1) return 'Dün ilgilenildi';
+                return `${days} gündür dokunulmadı`;
+            }
+        }
+
+        // ============================================================================
+        // 2. REPOSITORY LAYER (Dependency Inversion & Open/Closed Principles)
+        // ============================================================================
+        class BaseDomainRepository {
+            async getAll(userId) { throw new Error("Method not implemented"); }
+            async create(userId, areaData) { throw new Error("Method not implemented"); }
+            async logEngagement(userId, area, note) { throw new Error("Method not implemented"); }
+            async togglePin(userId, areaId, isPinned) { throw new Error("Method not implemented"); }
+            async delete(userId, areaId) { throw new Error("Method not implemented"); }
+        }
+
+        class FirestoreDomainRepository extends BaseDomainRepository {
+            constructor(db) {
+                super();
+                this.db = db;
+            }
+
+            _getUserCollection(userId) {
+                return collection(this.db, `users/${userId}/domains`);
+            }
+
+            async getAll(userId) {
+                const snapshot = await getDocs(this._getUserCollection(userId));
+                return snapshot.docs.map(docSnap => {
+                    const data = docSnap.data();
+                    return new DomainArea({
+                        id: docSnap.id,
+                        name: data.name,
+                        color: data.color,
+                        targetCadenceDays: data.targetCadenceDays,
+                        totalCount: data.totalCount || 0,
+                        lastEngagedAt: data.lastEngagedAt ? data.lastEngagedAt.toDate() : null,
+                        isPinned: data.isPinned || false,
+                        logs: (data.logs || []).map(l => ({
+                            date: l.date?.toDate ? l.date.toDate() : new Date(l.date),
+                            note: l.note || ''
+                        }))
+                    });
+                });
+            }
+
+            async create(userId, { name, color, targetCadenceDays }) {
+                const docRef = await addDoc(this._getUserCollection(userId), {
+                    name,
+                    color,
+                    targetCadenceDays: Number(targetCadenceDays),
+                    totalCount: 0,
+                    lastEngagedAt: null,
+                    isPinned: false,
+                    logs: [],
+                    createdAt: serverTimestamp()
+                });
+                return new DomainArea({ id: docRef.id, name, color, targetCadenceDays });
+            }
+
+            async logEngagement(userId, area, note = '') {
+                const now = new Date();
+                const updatedLogs = [{ date: now, note: note.trim() }, ...area.logs].slice(0, 30); // Son 30 logu tut
+                const newCount = area.totalCount + 1;
+
+                const docRef = doc(this.db, `users/${userId}/domains`, area.id);
+                await updateDoc(docRef, {
+                    totalCount: newCount,
+                    lastEngagedAt: now,
+                    logs: updatedLogs
+                });
+
+                area.totalCount = newCount;
+                area.lastEngagedAt = now;
+                area.logs = updatedLogs;
+                return area;
+            }
+
+            async togglePin(userId, areaId, isPinned) {
+                const docRef = doc(this.db, `users/${userId}/domains`, areaId);
+                await updateDoc(docRef, { isPinned });
+            }
+
+            async delete(userId, areaId) {
+                const docRef = doc(this.db, `users/${userId}/domains`, areaId);
+                await deleteDoc(docRef);
+            }
+        }
+
+        // ============================================================================
+        // 3. INSIGHT & ANALYTICS SERVICE (Pure Business Analytics)
+        // ============================================================================
+        class InsightEngine {
+            static getMostNeglected(areas) {
+                if (!areas.length) return null;
+                return [...areas].sort((a, b) => {
+                    const ratioA = a.getDecayStatus().ratio;
+                    const ratioB = b.getDecayStatus().ratio;
+                    return ratioB - ratioA;
+                })[0];
+            }
+
+            static sortAreas(areas, criteria) {
+                const copy = [...areas];
+                switch (criteria) {
+                    case 'neglected':
+                        return copy.sort((a, b) => b.getDecayStatus().ratio - a.getDecayStatus().ratio);
+                    case 'recent':
+                        return copy.sort((a, b) => (b.lastEngagedAt || 0) - (a.lastEngagedAt || 0));
+                    case 'frequent':
+                        return copy.sort((a, b) => b.totalCount - a.totalCount);
+                    default:
+                        return copy;
+                }
+            }
+
+            static calculateDistribution(areas) {
+                const total = areas.reduce((sum, a) => sum + a.totalCount, 0);
+                if (total === 0) return [];
+                return areas
+                    .filter(a => a.totalCount > 0)
+                    .map(a => ({
+                        name: a.name,
+                        color: a.color,
+                        count: a.totalCount,
+                        percentage: Math.round((a.totalCount / total) * 100)
+                    }))
+                    .sort((a, b) => b.count - a.count);
+            }
+        }
+
+        // ============================================================================
+        // 4. AUTH SERVICE (Single Responsibility: Kimlik Doğrulama)
+        // ============================================================================
+        class AuthService {
+            constructor(auth) {
+                this.auth = auth;
+                this.provider = new GoogleAuthProvider();
+            }
+
+            login() {
+                return signInWithPopup(this.auth, this.provider);
+            }
+
+            logout() {
+                return signOut(this.auth);
+            }
+
+            onUserChange(callback) {
+                onAuthStateChanged(this.auth, callback);
+            }
+        }
+
+        // ============================================================================
+        // 5. UI MANAGER (Single Responsibility: DOM Manipülasyonu ve Render)
+        // ============================================================================
+        class UIManager {
+            constructor(callbacks) {
+                this.callbacks = callbacks;
+                this.elements = {
+                    authView: document.getElementById('auth-view'),
+                    appView: document.getElementById('app-view'),
+                    areasGrid: document.getElementById('areas-grid'),
+                    pinnedSection: document.getElementById('pinned-section'),
+                    pinnedGrid: document.getElementById('pinned-grid'),
+                    emptyState: document.getElementById('empty-state'),
+                    nudgeContainer: document.getElementById('nudge-container'),
+                    statTotal: document.getElementById('stat-total-areas'),
+                    statNeglected: document.getElementById('stat-most-neglected'),
+                    statNeglectedDays: document.getElementById('stat-neglected-days'),
+                    balanceBar: document.getElementById('balance-bar'),
+                    balanceLegend: document.getElementById('balance-legend'),
+                    areaModal: document.getElementById('area-modal'),
+                    checkinModal: document.getElementById('checkin-modal'),
+                    sortSelect: document.getElementById('sort-select')
+                };
+                this._bindEvents();
+            }
+
+            _bindEvents() {
+                document.getElementById('btn-login').addEventListener('click', () => this.callbacks.onLogin());
+                document.getElementById('btn-logout').addEventListener('click', () => this.callbacks.onLogout());
+                
+                // New Area Modal
+                document.getElementById('btn-open-modal').addEventListener('click', () => this.toggleModal('area-modal', true));
+                document.getElementById('btn-close-modal').addEventListener('click', () => this.toggleModal('area-modal', false));
+                document.getElementById('btn-cancel-modal').addEventListener('click', () => this.toggleModal('area-modal', false));
+                
+                document.getElementById('area-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const name = document.getElementById('input-name').value.trim();
+                    const targetCadenceDays = document.getElementById('input-cadence').value;
+                    const color = document.getElementById('input-color').value;
+                    if (name) {
+                        this.callbacks.onCreateArea({ name, targetCadenceDays, color });
+                        e.target.reset();
+                        this.toggleModal('area-modal', false);
+                    }
+                });
+
+                // Check-in Modal
+                document.getElementById('btn-close-checkin').addEventListener('click', () => this.toggleModal('checkin-modal', false));
+                document.getElementById('checkin-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const areaId = document.getElementById('checkin-area-id').value;
+                    const note = document.getElementById('checkin-note').value;
+                    this.callbacks.onCheckIn(areaId, note);
+                    document.getElementById('checkin-note').value = '';
+                    this.toggleModal('checkin-modal', false);
+                });
+
+                // Sort
+                this.elements.sortSelect.addEventListener('change', (e) => this.callbacks.onSortChange(e.target.value));
+            }
+
+            toggleModal(modalId, show) {
+                const el = document.getElementById(modalId);
+                el.classList.toggle('hidden', !show);
+            }
+
+            showAuth() {
+                this.elements.authView.classList.remove('hidden');
+                this.elements.appView.classList.add('hidden');
+            }
+
+            showApp() {
+                this.elements.authView.classList.add('hidden');
+                this.elements.appView.classList.remove('hidden');
+            }
+
+            openCheckInModal(area) {
+                document.getElementById('checkin-area-id').value = area.id;
+                document.getElementById('checkin-title').textContent = `${area.name} — Gündeme Al`;
+                
+                const historyList = document.getElementById('checkin-history-list');
+                if (!area.logs.length) {
+                    historyList.innerHTML = '<li class="text-slate-500 italic">Henüz kayıt bulunmuyor.</li>';
+                } else {
+                    historyList.innerHTML = area.logs.map(log => {
+                        const dateStr = log.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+                        return `<li class="flex justify-between items-start bg-surface p-2 rounded-lg border border-border/50">
+                            <span class="text-slate-300">${log.note || '<span class="text-slate-500">Hızlı check-in</span>'}</span>
+                            <span class="text-[11px] text-slate-500 shrink-0 ml-2">${dateStr}</span>
+                        </li>`;
+                    }).join('');
+                }
+                this.toggleModal('checkin-modal', true);
+            }
+
+            renderDashboard(areas, sortCriteria) {
+                this._renderStats(areas);
+                this._renderNudge(areas);
+
+                if (areas.length === 0) {
+                    this.elements.emptyState.classList.remove('hidden');
+                    this.elements.areasGrid.innerHTML = '';
+                    this.elements.pinnedSection.classList.add('hidden');
+                    return;
+                }
+
+                this.elements.emptyState.classList.add('hidden');
+
+                // Pinned Areas
+                const pinned = areas.filter(a => a.isPinned);
+                if (pinned.length > 0) {
+                    this.elements.pinnedSection.classList.remove('hidden');
+                    this.elements.pinnedGrid.innerHTML = pinned.map(a => this._createCardHTML(a)).join('');
+                } else {
+                    this.elements.pinnedSection.classList.add('hidden');
+                }
+
+                // All Areas Sorted
+                const sorted = InsightEngine.sortAreas(areas, sortCriteria);
+                this.elements.areasGrid.innerHTML = sorted.map(a => this._createCardHTML(a)).join('');
+
+                this._attachCardListeners(areas);
+                lucide.createIcons();
+            }
+
+            _renderStats(areas) {
+                this.elements.statTotal.textContent = areas.length;
+                
+                const neglected = InsightEngine.getMostNeglected(areas);
+                if (neglected) {
+                    this.elements.statNeglected.textContent = neglected.name;
+                    this.elements.statNeglectedDays.textContent = neglected.getFormattedLastSeen();
+                } else {
+                    this.elements.statNeglected.textContent = '-';
+                    this.elements.statNeglectedDays.textContent = '-';
+                }
+
+                // Balance Bar
+                const dist = InsightEngine.calculateDistribution(areas);
+                if (dist.length === 0) {
+                    this.elements.balanceBar.innerHTML = '';
+                    this.elements.balanceLegend.innerHTML = '<span>Henüz etkileşim verisi yok</span>';
+                } else {
+                    this.elements.balanceBar.innerHTML = dist.map(d => 
+                        `<div style="width: ${d.percentage}%; background-color: ${d.color}" title="${d.name}: %${d.percentage}"></div>`
+                    ).join('');
+                    this.elements.balanceLegend.innerHTML = dist.slice(0, 4).map(d => 
+                        `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background-color:${d.color}"></span>${d.name} (%${d.percentage})</span>`
+                    ).join('');
+                }
+            }
+
+            _renderNudge(areas) {
+                const neglected = InsightEngine.getMostNeglected(areas);
+                if (neglected && neglected.getDecayStatus().ratio > 1.2) {
+                    this.elements.nudgeContainer.classList.remove('hidden');
+                    this.elements.nudgeContainer.innerHTML = `
+                        <div class="bg-indigo-500/10 border border-indigo-500/25 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-center gap-3">
+                                <span class="text-indigo-400"><i data-lucide="sparkles" class="w-5 h-5"></i></span>
+                                <p class="text-sm text-slate-200">
+                                    <strong class="text-white">${neglected.name}</strong> için ideal ritmin (${neglected.targetCadenceDays} gün) biraz gerisindesin (${neglected.getFormattedLastSeen().toLowerCase()}). Bugün kısa bir temas kurmak ister misin?
+                                </p>
+                            </div>
+                            <button data-quick-checkin="${neglected.id}" class="shrink-0 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg transition-all-smooth">
+                                Bugün Gündeme Al
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    this.elements.nudgeContainer.classList.add('hidden');
+                }
+            }
+
+            _createCardHTML(area) {
+                const decay = area.getDecayStatus();
+                const lastSeenText = area.getFormattedLastSeen();
+                const lastNote = area.logs.length > 0 && area.logs[0].note ? area.logs[0].note : null;
+
+                return `
+                <div class="bg-card border ${decay.cardClass} rounded-2xl p-5 flex flex-col justify-between transition-all-smooth hover:translate-y-[-2px]">
+                    <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${area.color}"></span>
+                                <h3 class="font-bold text-white text-base tracking-tight">${area.name}</h3>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button data-pin-id="${area.id}" title="${area.isPinned ? 'Sabitlemeyi Kaldır' : 'Günün Gündemine Sabitle'}" 
+                                        class="p-1.5 rounded-lg hover:bg-slate-800 ${area.isPinned ? 'text-indigo-400' : 'text-slate-500'}">
+                                    <i data-lucide="pin" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button data-delete-id="${area.id}" title="Alanı Sil" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-500 hover:text-rose-400">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mt-3 flex items-center gap-2">
+                            <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full ${decay.badgeClass}">
+                                ${decay.label}
+                            </span>
+                            <span class="text-xs text-slate-400">• ${lastSeenText}</span>
+                        </div>
+
+                        ${lastNote ? `<p class="mt-3 text-xs text-slate-400 bg-surface/80 px-3 py-2 rounded-lg border border-border/50 truncate">"${lastNote}"</p>` : ''}
+                    </div>
+
+                    <div class="mt-5 pt-4 border-t border-border/60 flex items-center justify-between">
+                        <div class="text-xs text-slate-400">
+                            <strong class="text-slate-200 font-semibold">${area.totalCount}x</strong> gündem oldu
+                            <span class="text-slate-600 mx-1">|</span>
+                            <span>Ritim: ${area.targetCadenceDays}g</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button data-modal-checkin="${area.id}" title="Notla Kaydet & Geçmiş" class="p-2 bg-surface hover:bg-slate-800 border border-border text-slate-300 rounded-xl transition-all-smooth">
+                                <i data-lucide="file-text" class="w-4 h-4"></i>
+                            </button>
+                            <button data-quick-checkin="${area.id}" class="px-3 py-2 bg-slate-800 hover:bg-emerald-600 text-slate-200 hover:text-white text-xs font-medium rounded-xl flex items-center gap-1.5 transition-all-smooth">
+                                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                İlgilendim
+                            </button>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            _attachCardListeners(areas) {
+                document.querySelectorAll('[data-quick-checkin]').forEach(btn => {
+                    btn.onclick = () => this.callbacks.onCheckIn(btn.dataset.quickCheckin, '');
+                });
+                document.querySelectorAll('[data-modal-checkin]').forEach(btn => {
+                    btn.onclick = () => {
+                        const area = areas.find(a => a.id === btn.dataset.modalCheckin);
+                        if (area) this.openCheckInModal(area);
+                    };
+                });
+                document.querySelectorAll('[data-pin-id]').forEach(btn => {
+                    btn.onclick = () => this.callbacks.onTogglePin(btn.dataset.pinId);
+                });
+                document.querySelectorAll('[data-delete-id]').forEach(btn => {
+                    btn.onclick = () => this.callbacks.onDeleteArea(btn.dataset.deleteId);
+                });
+            }
+        }
+
+        // ============================================================================
+        // 6. APPLICATION CONTROLLER (Orkestrasyon)
+        // ============================================================================
+        class FocusPulseApp {
+            constructor(authService, repository) {
+                this.authService = authService;
+                this.repository = repository;
+                this.currentUser = null;
+                this.areas = [];
+                this.sortCriteria = 'neglected';
+
+                this.ui = new UIManager({
+                    onLogin: () => this.authService.login(),
+                    onLogout: () => this.authService.logout(),
+                    onCreateArea: (data) => this.handleCreateArea(data),
+                    onCheckIn: (areaId, note) => this.handleCheckIn(areaId, note),
+                    onTogglePin: (areaId) => this.handleTogglePin(areaId),
+                    onDeleteArea: (areaId) => this.handleDeleteArea(areaId),
+                    onSortChange: (criteria) => {
+                        this.sortCriteria = criteria;
+                        this.ui.renderDashboard(this.areas, this.sortCriteria);
+                    }
+                });
+            }
+
+            init() {
+                lucide.createIcons();
+                this.authService.onUserChange(async (user) => {
+                    this.currentUser = user;
+                    if (user) {
+                        this.ui.showApp();
+                        await this.loadData();
+                    } else {
+                        this.areas = [];
+                        this.ui.showAuth();
+                    }
+                });
+            }
+
+            async loadData() {
+                if (!this.currentUser) return;
+                this.areas = await this.repository.getAll(this.currentUser.uid);
+                this.ui.renderDashboard(this.areas, this.sortCriteria);
+            }
+
+            async handleCreateArea(data) {
+                const newArea = await this.repository.create(this.currentUser.uid, data);
+                this.areas.push(newArea);
+                this.ui.renderDashboard(this.areas, this.sortCriteria);
+            }
+
+            async handleCheckIn(areaId, note) {
+                const area = this.areas.find(a => a.id === areaId);
+                if (!area) return;
+                await this.repository.logEngagement(this.currentUser.uid, area, note);
+                this.ui.renderDashboard(this.areas, this.sortCriteria);
+            }
+
+            async handleTogglePin(areaId) {
+                const area = this.areas.find(a => a.id === areaId);
+                if (!area) return;
+                area.isPinned = !area.isPinned;
+                await this.repository.togglePin(this.currentUser.uid, area.id, area.isPinned);
+                this.ui.renderDashboard(this.areas, this.sortCriteria);
+            }
+
+            async handleDeleteArea(areaId) {
+                if (!confirm('Bu alanı ve tüm geçmişini silmek istediğine emin misin?')) return;
+                await this.repository.delete(this.currentUser.uid, areaId);
+                this.areas = this.areas.filter(a => a.id !== areaId);
+                this.ui.renderDashboard(this.areas, this.sortCriteria);
+            }
+        }
+
+        // ============================================================================
+        // 7. BOOTSTRAP & FIREBASE CONFIGURATION
+        // ============================================================================
+        const firebaseConfig = {
+            apiKey: "BURAYA_API_KEY_GELECEK",
+            authDomain: "PROJE_ID.firebaseapp.com",
+            projectId: "PROJE_ID",
+            storageBucket: "PROJE_ID.appspot.com",
+            messagingSenderId: "SENDER_ID",
+            appId: "APP_ID"
+        };
+
+        const firebaseApp = initializeApp(firebaseConfig);
+        const auth = getAuth(firebaseApp);
+        const db = getFirestore(firebaseApp);
+
+        const app = new FocusPulseApp(
+            new AuthService(auth),
+            new FirestoreDomainRepository(db)
+        );
+        app.init();
+    </script>
+</body>
+</html>
