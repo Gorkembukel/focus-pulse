@@ -29,12 +29,15 @@
 
     <style>
         body { background-color: #0d0f14; color: #e2e8f0; }
-        .decay-fresh { border-color: rgba(16, 185, 129, 0.4); box-shadow: 0 0 20px -10px rgba(16, 185, 129, 0.3); }
+        .decay-fresh { border-color: rgba(16, 185, 129, 0.45); box-shadow: 0 0 24px -12px rgba(16, 185, 129, 0.35); }
         .decay-normal { border-color: rgba(59, 130, 246, 0.3); }
-        .decay-cooling { border-color: rgba(245, 158, 11, 0.35); opacity: 0.92; }
-        .decay-dusty { border-color: rgba(100, 116, 139, 0.25); opacity: 0.72; filter: grayscale(35%); }
+        .decay-cooling { border-color: rgba(245, 158, 11, 0.35); opacity: 0.94; }
+        .decay-dusty { border-color: rgba(100, 116, 139, 0.25); opacity: 0.76; filter: grayscale(25%); }
         .decay-dusty:hover { opacity: 1; filter: grayscale(0%); }
-        .transition-all-smooth { transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+        .decay-frozen { border-color: rgba(56, 189, 248, 0.25); opacity: 0.65; background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 10px, transparent 10px, transparent 20px); }
+        .transition-all-smooth { transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1); }
+        input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.8); cursor: pointer; }
+        input[type="range"] { accent-color: #6366f1; }
     </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-indigo-500 selection:text-white">
@@ -58,41 +61,161 @@
     </div>
 
     <!-- MAIN APP VIEW -->
-    <div id="app-view" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-8">
+    <div id="app-view" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-8 pb-24">
         
         <!-- Header -->
-        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 border-b border-border">
+        <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 bg-indigo-500/10 border border-indigo-500/30 rounded-xl flex items-center justify-center text-indigo-400">
                     <i data-lucide="compass" class="w-6 h-6"></i>
                 </div>
                 <div>
                     <h1 class="text-xl font-bold text-white tracking-tight">FocusPulse</h1>
-                    <p class="text-xs text-slate-400">Çok Alanlı Ritim & İhmal Radarı</p>
+                    <p class="text-xs text-slate-400">Çok Alanlı Ritim, Momentum & İhmal Radarı</p>
                 </div>
             </div>
             
-            <div class="flex items-center gap-3">
-                <button id="btn-open-modal" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl flex items-center gap-2 transition-all-smooth shadow-lg shadow-indigo-500/20">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button id="btn-toggle-guide" class="px-3.5 py-2 bg-card hover:bg-slate-800 border border-border text-slate-300 hover:text-white text-xs font-medium rounded-xl flex items-center gap-2 transition-all-smooth" title="Uygulama felsefesini ve özelliklerini etkileşimli olarak keşfet">
+                    <i data-lucide="help-circle" class="w-4 h-4 text-emerald-400"></i>
+                    <span>Nasıl Çalışır?</span>
+                </button>
+                <button id="btn-spin-wheel" class="px-3.5 py-2 bg-card hover:bg-slate-800 border border-indigo-500/40 text-indigo-300 hover:text-white text-xs font-medium rounded-xl flex items-center gap-2 transition-all-smooth" title="Soğuyan alanlara ağırlık vererek rastgele bir odak seç">
+                    <i data-lucide="dices" class="w-4 h-4 text-indigo-400"></i>
+                    Bana Bir Alan Seç
+                </button>
+                <button id="btn-open-create" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-medium rounded-xl flex items-center gap-2 transition-all-smooth shadow-lg shadow-indigo-500/20">
                     <i data-lucide="plus" class="w-4 h-4"></i>
                     Yeni Alan Ekle
                 </button>
+                
+                <!-- JSON Backup / Restore -->
+                <div class="flex items-center bg-card border border-border rounded-xl p-0.5">
+                    <button id="btn-export-json" title="JSON Yedeği İndir" class="p-2 hover:bg-slate-800 text-slate-400 hover:text-white rounded-lg transition-all-smooth">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                    </button>
+                    <label title="JSON Yedeğinden Geri Yükle" class="p-2 hover:bg-slate-800 text-slate-400 hover:text-white rounded-lg transition-all-smooth cursor-pointer">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <input type="file" id="input-import-json" accept=".json" class="hidden">
+                    </label>
+                </div>
+
                 <button id="btn-logout" title="Çıkış Yap" class="p-2 bg-card hover:bg-slate-800 border border-border text-slate-400 hover:text-white rounded-xl transition-all-smooth">
                     <i data-lucide="log-out" class="w-4 h-4"></i>
                 </button>
             </div>
         </header>
 
-        <!-- Nudge Banner -->
+        <!-- INTERACTIVE ONBOARDING & CONCEPT GUIDE DRAWER (Açılır/Kapanır Rehber Çekmecesi) -->
+        <section id="guide-drawer" class="hidden mt-6 bg-gradient-to-b from-card to-surface border border-indigo-500/30 rounded-2xl p-6 shadow-2xl transition-all-smooth">
+            <div class="flex items-start justify-between gap-4 pb-5 border-b border-border/80">
+                <div>
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-[11px] font-medium mb-2">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        Etkileşimli Sistem Rehberi
+                    </div>
+                    <h2 class="text-lg sm:text-xl font-bold text-white">FocusPulse Nasıl Düşünür ve Nasıl Tam Fayda Sağlarsın?</h2>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-3xl leading-relaxed">
+                        Klasik alışkanlık uygulamaları "her gün yap, yoksa zincir kırılır" mantığıyla çalışır. Oysa yazılım, CNC, robotik, sinema veya genel kültür gibi çok yönlü ilgi alanları <strong class="text-slate-200">dönemsel ve aralıklı</strong> yürür. Bu araç suçluluk yaratmadan dengeni koruman için tasarlandı.
+                    </p>
+                </div>
+                <button id="btn-close-guide" class="p-2 bg-surface hover:bg-slate-800 border border-border text-slate-400 hover:text-white rounded-xl shrink-0" title="Rehberi Kapat">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Interactive Grid: Left (Concept Tabs & Workflow) + Right (Live Decay Simulator) -->
+            <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <!-- Left Column: Concept Explorer & 3-Step Flow -->
+                <div class="lg:col-span-7 space-y-5">
+                    <div>
+                        <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-2.5">1. Tasarım Kavramlarını Keşfet (Tıkla)</span>
+                        <div id="guide-concept-tabs" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <button data-concept="decay" class="guide-tab px-3 py-2 rounded-xl text-xs font-medium text-left bg-indigo-600 text-white border border-indigo-500 transition-all-smooth">
+                                Görsel Soğuma
+                            </button>
+                            <button data-concept="momentum" class="guide-tab px-3 py-2 rounded-xl text-xs font-medium text-left bg-surface text-slate-400 hover:text-white border border-border transition-all-smooth">
+                                Üstel Momentum
+                            </button>
+                            <button data-concept="microstep" class="guide-tab px-3 py-2 rounded-xl text-xs font-medium text-left bg-surface text-slate-400 hover:text-white border border-border transition-all-smooth">
+                                Sıradaki Adım
+                            </button>
+                            <button data-concept="freeze" class="guide-tab px-3 py-2 rounded-xl text-xs font-medium text-left bg-surface text-slate-400 hover:text-white border border-border transition-all-smooth">
+                                Mola & Çark
+                            </button>
+                        </div>
+                        
+                        <!-- Dynamic Concept Explanation Card -->
+                        <div id="guide-concept-display" class="mt-3 bg-surface/90 border border-border rounded-xl p-4 min-h-[116px] flex flex-col justify-center">
+                            <!-- Filled dynamically by GuideDrawerManager -->
+                        </div>
+                    </div>
+
+                    <!-- 3-Step Practical Workflow -->
+                    <div>
+                        <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-2.5">2. Tam Verim İçin 3 Adımlı Döngü</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div class="bg-surface/70 border border-border/80 rounded-xl p-3.5">
+                                <div class="text-xs font-bold text-indigo-400 mb-1">01. Doğal Ritim Ata</div>
+                                <p class="text-[11px] text-slate-400 leading-relaxed">Her alana gerçekçi bir gün aralığı ver (Yazılım için 2g, CNC için 7g, Film için 10g gibi). Zamanla sistem senin gerçekleşen ortalamanı hesaplar.</p>
+                            </div>
+                            <div class="bg-surface/70 border border-border/80 rounded-xl p-3.5">
+                                <div class="text-xs font-bold text-emerald-400 mb-1">02. Tek Tıkla İşle</div>
+                                <p class="text-[11px] text-slate-400 leading-relaxed">İlgilendiğin gün tek tıkla <strong>"İlgilendim"</strong> de. Yanlış basarsan sağ alttan <strong>Geri Al</strong>. Dünü unuttuysan geçmiş ikonuyla geçmiş tarih gir.</p>
+                            </div>
+                            <div class="bg-surface/70 border border-border/80 rounded-xl p-3.5">
+                                <div class="text-xs font-bold text-amber-400 mb-1">03. Kanca Bırak</div>
+                                <p class="text-[11px] text-slate-400 leading-relaxed">Bir oturumu kapatırken <strong>"Sıradaki Küçük Adım"</strong> notunu güncelle. Haftalar sonra döndüğünde ne yapacağını düşünmeden başla.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Live Interactive Simulator -->
+                <div class="lg:col-span-5 bg-surface border border-border rounded-2xl p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold text-white flex items-center gap-1.5">
+                            <i data-lucide="sliders" class="w-4 h-4 text-indigo-400"></i>
+                            Canlı Ritim & Soğuma Simülatörü
+                        </span>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">Etkileşimli Önizleme</span>
+                    </div>
+
+                    <!-- Slider Control -->
+                    <div class="mb-4 bg-card p-3 rounded-xl border border-border/70">
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-400">Son etkileşimden geçen süre:</span>
+                            <span id="sim-days-label" class="font-bold text-indigo-400">0 gün (Bugün)</span>
+                        </div>
+                        <input type="range" id="sim-days-slider" min="0" max="20" value="0" class="w-full cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                            <span>Bugün</span>
+                            <span>7. Gün (Hedef)</span>
+                            <span>14+ Gün (İhmal)</span>
+                        </div>
+                    </div>
+
+                    <!-- Live Simulated Card -->
+                    <div id="sim-card-preview"></div>
+
+                    <p class="text-[11px] text-slate-500 mt-3 text-center">
+                        Kaydırıcıyı sağa çekerek kartın nasıl solduğunu gözlemle, ardından karttaki <strong>"İlgilendim"</strong> butonuna basarak canlanmasını test et.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Nudge / Karar Önerisi Banner -->
         <div id="nudge-container" class="mt-6 hidden"></div>
 
         <!-- Özet İstatistikler & Denge Çubuğu -->
         <section class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="bg-card border border-border rounded-2xl p-5">
-                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Toplam Aktif Alan</span>
+                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Aktif Disiplinler</span>
                 <div class="mt-2 flex items-baseline gap-2">
                     <span id="stat-total-areas" class="text-3xl font-bold text-white">0</span>
-                    <span class="text-xs text-slate-500">disiplin takipte</span>
+                    <span id="stat-frozen-count" class="text-xs text-slate-500">aktif alan</span>
                 </div>
             </div>
             <div class="bg-card border border-border rounded-2xl p-5">
@@ -103,7 +226,7 @@
                 </div>
             </div>
             <div class="bg-card border border-border rounded-2xl p-5">
-                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Gündem Dağılımı (Toplam Etkileşim)</span>
+                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Gündem Dağılımı</span>
                 <div id="balance-bar" class="mt-3 h-3 w-full bg-slate-800 rounded-full overflow-hidden flex gap-0.5"></div>
                 <div id="balance-legend" class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-400"></div>
             </div>
@@ -118,40 +241,53 @@
             <div id="pinned-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </section>
 
-        <!-- Tüm Alanlar -->
+        <!-- Tüm Alanlar & Filtreler -->
         <section class="mt-8">
-            <div class="flex items-center justify-between mb-4">
-                <div class="flex items-center gap-2">
-                    <i data-lucide="layers" class="w-4 h-4 text-slate-400"></i>
-                    <h2 class="text-sm font-semibold text-slate-200 uppercase tracking-wider">Tüm Alanlarım</h2>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <!-- Filter Pills -->
+                <div id="filter-pills" class="flex flex-wrap items-center gap-1.5">
+                    <button data-filter="all" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white transition-all-smooth">Tümü</button>
+                    <button data-filter="neglected" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-slate-400 hover:text-white border border-border transition-all-smooth">İhmal Edilenler</button>
+                    <button data-filter="today" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-slate-400 hover:text-white border border-border transition-all-smooth">Bugün İlgilenilenler</button>
+                    <button data-filter="frozen" class="filter-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-slate-400 hover:text-white border border-border transition-all-smooth">Dondurulanlar</button>
                 </div>
-                <select id="sort-select" class="bg-card border border-border text-xs text-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-indigo-500">
-                    <option value="neglected">En Uzun Süredir Dokunulmayan</option>
-                    <option value="recent">En Son İlgilenilen</option>
-                    <option value="frequent">En Sık Gündem Olan</option>
-                </select>
+
+                <!-- Sort Dropdown -->
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-500">Sırala:</span>
+                    <select id="sort-select" class="bg-card border border-border text-xs text-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-indigo-500">
+                        <option value="neglected">İhmal Oranına Göre</option>
+                        <option value="recent">En Son İlgilenilen</option>
+                        <option value="frequent">En Sık Gündem Olan</option>
+                        <option value="momentum">Momentum Skoruna Göre</option>
+                    </select>
+                </div>
             </div>
             
             <div id="areas-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
             
             <!-- Boş Durum -->
             <div id="empty-state" class="hidden text-center py-16 bg-card/50 border border-dashed border-border rounded-2xl">
-                <p class="text-slate-400 text-sm mb-3">Henüz takip ettiğin bir alan eklemedin.</p>
-                <button onclick="document.getElementById('btn-open-modal').click()" class="text-indigo-400 hover:text-indigo-300 text-sm font-medium">
-                    + İlk alanını oluştur (Örn: Yazılım, CNC, Film)
+                <p id="empty-state-text" class="text-slate-400 text-sm mb-3">Henüz takip ettiğin bir alan eklemedin.</p>
+                <button onclick="document.getElementById('btn-open-create').click()" class="text-indigo-400 hover:text-indigo-300 text-sm font-medium">
+                    + İlk alanını oluştur (Örn: Yazılım, CNC, Robotik, Film)
                 </button>
             </div>
         </section>
     </div>
 
-    <!-- MODAL: Yeni Alan Ekle -->
-    <div id="area-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <!-- UNDO TOAST CONTAINER -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- MODAL: Alan Oluştur / Düzenle (Create & Edit) -->
+    <div id="area-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-card border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div class="flex items-center justify-between mb-5">
-                <h3 class="text-lg font-bold text-white">Yeni İlgi Alanı</h3>
-                <button id="btn-close-modal" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <h3 id="area-modal-title" class="text-lg font-bold text-white">Yeni İlgi Alanı</h3>
+                <button data-close-modal="area-modal" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <form id="area-form" class="space-y-4">
+                <input type="hidden" id="edit-area-id">
                 <div>
                     <label class="block text-xs font-medium text-slate-400 mb-1.5">Alan Adı</label>
                     <input type="text" id="input-name" required placeholder="Örn: CNC, Robotik, Sinema, Genel Kültür..." 
@@ -160,9 +296,8 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-medium text-slate-400 mb-1.5">İdeal Tekrar Ritmi (Gün)</label>
-                        <input type="number" id="input-cadence" min="1" max="90" value="7" required
+                        <input type="number" id="input-cadence" min="1" max="180" value="7" required
                                class="w-full bg-surface border border-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
-                        <span class="text-[11px] text-slate-500 mt-1 block">Kaç günde bir bakmalısın?</span>
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-400 mb-1.5">Renk Etiketi</label>
@@ -176,37 +311,62 @@
                         </select>
                     </div>
                 </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Sıradaki Küçük Adım / Kanca (İsteğe Bağlı)</label>
+                    <input type="text" id="input-next-step" placeholder="Örn: Z ekseni kalibrasyonunu test et..." 
+                           class="w-full bg-surface border border-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    <span class="text-[11px] text-slate-500 mt-1 block">Ara verdikten sonra geri döndüğünde başlama sürtünmesini azaltır.</span>
+                </div>
                 <div class="pt-3 flex justify-end gap-2">
-                    <button type="button" id="btn-cancel-modal" class="px-4 py-2 text-sm text-slate-400 hover:text-white">İptal</button>
+                    <button type="button" data-close-modal="area-modal" class="px-4 py-2 text-sm text-slate-400 hover:text-white">İptal</button>
                     <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-xl">Kaydet</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- MODAL: Check-in & Geçmiş Loglar -->
-    <div id="checkin-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-card border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl">
-            <div class="flex items-center justify-between mb-4">
-                <h3 id="checkin-title" class="text-lg font-bold text-white">Günün Gündemi Yap</h3>
-                <button id="btn-close-checkin" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
-            </div>
-            <form id="checkin-form" class="space-y-4">
-                <input type="hidden" id="checkin-area-id">
+    <!-- MODAL: Detaylı / Geçmiş Tarihli Check-in & Geçmiş Log Yönetimi -->
+    <div id="checkin-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-card border border-border rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between mb-4 shrink-0">
                 <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Kısa Not (İsteğe Bağlı)</label>
-                    <input type="text" id="checkin-note" placeholder="Ne yaptın? (Boş bırakabilirsin)" 
-                           class="w-full bg-surface border border-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    <h3 id="checkin-title" class="text-lg font-bold text-white">Gündeme Al & Geçmiş</h3>
+                    <p id="checkin-metrics-subtitle" class="text-xs text-slate-400 mt-0.5"></p>
                 </div>
-                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2">
+                <button data-close-modal="checkin-modal" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <form id="checkin-form" class="space-y-3.5 shrink-0">
+                <input type="hidden" id="checkin-area-id">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-1">
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Tarih</label>
+                        <input type="date" id="checkin-date" required
+                               class="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Yapılan İş Notu (Opsiyonel)</label>
+                        <input type="text" id="checkin-note" placeholder="Ne yaptın? (Boş bırakabilirsin)" 
+                               class="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Sıradaki Küçük Adımı Güncelle (Opsiyonel)</label>
+                    <input type="text" id="checkin-next-step" placeholder="Bir dahaki sefere nereden devam edeceksin?" 
+                           class="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-all-smooth">
                     <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                    Bugün İlgilendim Olarak İşaretle
+                    Kaydı İşle
                 </button>
             </form>
             
-            <div class="mt-6 pt-4 border-t border-border">
-                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Son Etkileşim Geçmişi</h4>
-                <ul id="checkin-history-list" class="space-y-2 max-h-40 overflow-y-auto text-xs text-slate-300"></ul>
+            <div class="mt-5 pt-4 border-t border-border flex-1 overflow-hidden flex flex-col">
+                <div class="flex items-center justify-between mb-2.5 shrink-0">
+                    <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Etkileşim Geçmişi</h4>
+                    <span class="text-[11px] text-slate-500">Hatalı kayıtları silebilirsin</span>
+                </div>
+                <ul id="checkin-history-list" class="space-y-2 overflow-y-auto pr-1 text-xs text-slate-300 flex-1"></ul>
             </div>
         </div>
     </div>
@@ -218,35 +378,123 @@
         import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
         // ============================================================================
-        // 1. DOMAIN LAYER (Single Responsibility: Saf İş Mantığı ve Hesaplamalar)
+        // 1. DOMAIN LAYER (Single Responsibility & Single Source of Truth)
         // ============================================================================
+        class LogEntry {
+            constructor({ id = null, date, note = '' }) {
+                this.id = id || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+                this.date = date instanceof Date ? date : new Date(date);
+                this.note = note || '';
+            }
+
+            toPlainObject() {
+                return { id: this.id, date: this.date, note: this.note };
+            }
+        }
+
         class DomainArea {
-            constructor({ id, name, color, targetCadenceDays, totalCount = 0, lastEngagedAt = null, isPinned = false, logs = [] }) {
+            constructor({ id, name, color, targetCadenceDays, nextStep = '', isPinned = false, isFrozen = false, logs = [] }) {
                 this.id = id;
                 this.name = name;
                 this.color = color || '#6366f1';
-                this.targetCadenceDays = Number(targetCadenceDays) || 7;
-                this.totalCount = Number(totalCount) || 0;
-                this.lastEngagedAt = lastEngagedAt ? new Date(lastEngagedAt) : null;
+                this.targetCadenceDays = Math.max(1, Number(targetCadenceDays) || 7);
+                this.nextStep = nextStep || '';
                 this.isPinned = Boolean(isPinned);
-                this.logs = logs;
+                this.isFrozen = Boolean(isFrozen);
+                this.logs = logs.map(l => l instanceof LogEntry ? l : new LogEntry(l));
+                this.recalculateFromLogs();
+            }
+
+            recalculateFromLogs() {
+                this.logs.sort((a, b) => b.date - a.date);
+                this.totalCount = this.logs.length;
+                this.lastEngagedAt = this.logs.length > 0 ? this.logs[0].date : null;
+            }
+
+            addLog(date = new Date(), note = '') {
+                const entry = new LogEntry({ date, note: note.trim() });
+                this.logs.push(entry);
+                this.recalculateFromLogs();
+                return entry;
+            }
+
+            removeLogById(logId) {
+                const initialLen = this.logs.length;
+                this.logs = this.logs.filter(l => l.id !== logId);
+                this.recalculateFromLogs();
+                return this.logs.length < initialLen;
             }
 
             getDaysSinceLastEngagement(referenceDate = new Date()) {
                 if (!this.lastEngagedAt) return null;
-                const diffTime = Math.abs(referenceDate - this.lastEngagedAt);
-                return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+                const refDay = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
+                const lastDay = new Date(this.lastEngagedAt.getFullYear(), this.lastEngagedAt.getMonth(), this.lastEngagedAt.getDate());
+                const diff = Math.round((refDay - lastDay) / (1000 * 60 * 60 * 24));
+                return Math.max(0, diff);
+            }
+
+            getAverageCadenceDays() {
+                if (this.logs.length < 2) return null;
+                const newest = this.logs[0].date;
+                const oldest = this.logs[this.logs.length - 1].date;
+                const totalSpanDays = Math.max(1, (newest - oldest) / (1000 * 60 * 60 * 24));
+                return Math.round((totalSpanDays / (this.logs.length - 1)) * 10) / 10;
+            }
+
+            getMomentumScore(referenceDate = new Date()) {
+                if (this.logs.length === 0) return 0;
+                const refDay = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
+                const decayConstant = Math.log(2) / (this.targetCadenceDays * 2.5);
+                
+                let rawImpulse = 0;
+                const uniqueDays = new Set();
+                for (const log of this.logs) {
+                    const logDay = new Date(log.date.getFullYear(), log.date.getMonth(), log.date.getDate());
+                    const dayKey = logDay.toISOString().slice(0, 10);
+                    if (uniqueDays.has(dayKey)) continue;
+                    uniqueDays.add(dayKey);
+
+                    const ageDays = Math.max(0, Math.round((refDay - logDay) / (1000 * 60 * 60 * 24)));
+                    if (ageDays <= 180) {
+                        rawImpulse += Math.exp(-decayConstant * ageDays);
+                    }
+                }
+                const normalizationFactor = 3.2;
+                const score = Math.min(100, Math.round((1 - Math.exp(-rawImpulse / normalizationFactor)) * 115));
+                return Math.min(100, Math.max(0, score));
+            }
+
+            getLast30DaysActivity(referenceDate = new Date()) {
+                const activeDates = new Set(
+                    this.logs.map(l => {
+                        const d = l.date;
+                        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    })
+                );
+
+                const result = [];
+                for (let i = 29; i >= 0; i--) {
+                    const d = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate() - i);
+                    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    result.push({
+                        dateLabel: d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }),
+                        active: activeDates.has(key)
+                    });
+                }
+                return result;
             }
 
             getDecayStatus(referenceDate = new Date()) {
+                if (this.isFrozen) {
+                    return { level: 'frozen', label: 'Donduruldu', badgeClass: 'bg-sky-500/10 text-sky-400 border border-sky-500/20', cardClass: 'decay-frozen', ratio: -1 };
+                }
+
                 const days = this.getDaysSinceLastEngagement(referenceDate);
-                
                 if (days === null) {
                     return { level: 'dusty', label: 'Hiç Başlanmadı', badgeClass: 'bg-slate-800 text-slate-400', cardClass: 'decay-dusty', ratio: 2.0 };
                 }
                 
                 const ratio = days / this.targetCadenceDays;
-
                 if (ratio <= 0.5) {
                     return { level: 'fresh', label: 'Taze / Aktif', badgeClass: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20', cardClass: 'decay-fresh', ratio };
                 } else if (ratio <= 1.0) {
@@ -265,17 +513,28 @@
                 if (days === 1) return 'Dün ilgilenildi';
                 return `${days} gündür dokunulmadı`;
             }
+
+            toExportJSON() {
+                return {
+                    name: this.name,
+                    color: this.color,
+                    targetCadenceDays: this.targetCadenceDays,
+                    nextStep: this.nextStep,
+                    isPinned: this.isPinned,
+                    isFrozen: this.isFrozen,
+                    logs: this.logs.map(l => ({ id: l.id, date: l.date.toISOString(), note: l.note }))
+                };
+            }
         }
 
         // ============================================================================
-        // 2. REPOSITORY LAYER (Dependency Inversion & Open/Closed Principles)
+        // 2. REPOSITORY LAYER (Dependency Inversion & Persistence)
         // ============================================================================
         class BaseDomainRepository {
-            async getAll(userId) { throw new Error("Method not implemented"); }
-            async create(userId, areaData) { throw new Error("Method not implemented"); }
-            async logEngagement(userId, area, note) { throw new Error("Method not implemented"); }
-            async togglePin(userId, areaId, isPinned) { throw new Error("Method not implemented"); }
-            async delete(userId, areaId) { throw new Error("Method not implemented"); }
+            async getAll(userId) { throw new Error("Not implemented"); }
+            async create(userId, areaData) { throw new Error("Not implemented"); }
+            async syncArea(userId, area) { throw new Error("Not implemented"); }
+            async delete(userId, areaId) { throw new Error("Not implemented"); }
         }
 
         class FirestoreDomainRepository extends BaseDomainRepository {
@@ -292,57 +551,57 @@
                 const snapshot = await getDocs(this._getUserCollection(userId));
                 return snapshot.docs.map(docSnap => {
                     const data = docSnap.data();
+                    const parsedLogs = (data.logs || []).map(l => new LogEntry({
+                        id: l.id,
+                        date: l.date?.toDate ? l.date.toDate() : new Date(l.date),
+                        note: l.note || ''
+                    }));
                     return new DomainArea({
                         id: docSnap.id,
                         name: data.name,
                         color: data.color,
                         targetCadenceDays: data.targetCadenceDays,
-                        totalCount: data.totalCount || 0,
-                        lastEngagedAt: data.lastEngagedAt ? data.lastEngagedAt.toDate() : null,
+                        nextStep: data.nextStep || '',
                         isPinned: data.isPinned || false,
-                        logs: (data.logs || []).map(l => ({
-                            date: l.date?.toDate ? l.date.toDate() : new Date(l.date),
-                            note: l.note || ''
-                        }))
+                        isFrozen: data.isFrozen || false,
+                        logs: parsedLogs
                     });
                 });
             }
 
-            async create(userId, { name, color, targetCadenceDays }) {
+            async create(userId, { name, color, targetCadenceDays, nextStep = '', logs = [], isPinned = false, isFrozen = false }) {
+                const area = new DomainArea({ id: 'temp', name, color, targetCadenceDays, nextStep, isPinned, isFrozen, logs });
                 const docRef = await addDoc(this._getUserCollection(userId), {
-                    name,
-                    color,
-                    targetCadenceDays: Number(targetCadenceDays),
-                    totalCount: 0,
-                    lastEngagedAt: null,
-                    isPinned: false,
-                    logs: [],
+                    name: area.name,
+                    color: area.color,
+                    targetCadenceDays: area.targetCadenceDays,
+                    nextStep: area.nextStep,
+                    totalCount: area.totalCount,
+                    lastEngagedAt: area.lastEngagedAt,
+                    isPinned: area.isPinned,
+                    isFrozen: area.isFrozen,
+                    logs: area.logs.slice(0, 100).map(l => l.toPlainObject()),
                     createdAt: serverTimestamp()
                 });
-                return new DomainArea({ id: docRef.id, name, color, targetCadenceDays });
-            }
-
-            async logEngagement(userId, area, note = '') {
-                const now = new Date();
-                const updatedLogs = [{ date: now, note: note.trim() }, ...area.logs].slice(0, 30);
-                const newCount = area.totalCount + 1;
-
-                const docRef = doc(this.db, `users/${userId}/domains`, area.id);
-                await updateDoc(docRef, {
-                    totalCount: newCount,
-                    lastEngagedAt: now,
-                    logs: updatedLogs
-                });
-
-                area.totalCount = newCount;
-                area.lastEngagedAt = now;
-                area.logs = updatedLogs;
+                area.id = docRef.id;
                 return area;
             }
 
-            async togglePin(userId, areaId, isPinned) {
-                const docRef = doc(this.db, `users/${userId}/domains`, areaId);
-                await updateDoc(docRef, { isPinned });
+            async syncArea(userId, area) {
+                area.recalculateFromLogs();
+                const docRef = doc(this.db, `users/${userId}/domains`, area.id);
+                await updateDoc(docRef, {
+                    name: area.name,
+                    color: area.color,
+                    targetCadenceDays: area.targetCadenceDays,
+                    nextStep: area.nextStep,
+                    totalCount: area.totalCount,
+                    lastEngagedAt: area.lastEngagedAt,
+                    isPinned: area.isPinned,
+                    isFrozen: area.isFrozen,
+                    logs: area.logs.slice(0, 100).map(l => l.toPlainObject())
+                });
+                return area;
             }
 
             async delete(userId, areaId) {
@@ -352,23 +611,62 @@
         }
 
         // ============================================================================
-        // 3. INSIGHT & ANALYTICS SERVICE (Pure Business Analytics)
+        // 3. INSIGHT & ANALYTICS ENGINE (Pure Business Logic)
         // ============================================================================
         class InsightEngine {
             static getMostNeglected(areas) {
-                if (!areas.length) return null;
-                return [...areas].sort((a, b) => b.getDecayStatus().ratio - a.getDecayStatus().ratio)[0];
+                const active = areas.filter(a => !a.isFrozen);
+                if (!active.length) return null;
+                return [...active].sort((a, b) => b.getDecayStatus().ratio - a.getDecayStatus().ratio)[0];
+            }
+
+            static pickWeightedArea(areas) {
+                const active = areas.filter(a => !a.isFrozen);
+                if (!active.length) return null;
+
+                const weighted = active.map(area => {
+                    const ratio = Math.max(0.2, area.getDecayStatus().ratio);
+                    const weight = Math.pow(ratio, 1.6);
+                    return { area, weight };
+                });
+
+                const totalWeight = weighted.reduce((sum, item) => sum + item.weight, 0);
+                let random = Math.random() * totalWeight;
+                
+                for (const item of weighted) {
+                    if (random < item.weight) return item.area;
+                    random -= item.weight;
+                }
+                return weighted[0].area;
+            }
+
+            static filterAreas(areas, filterType) {
+                switch (filterType) {
+                    case 'neglected':
+                        return areas.filter(a => !a.isFrozen && ['cooling', 'dusty'].includes(a.getDecayStatus().level));
+                    case 'today':
+                        return areas.filter(a => a.getDaysSinceLastEngagement() === 0);
+                    case 'frozen':
+                        return areas.filter(a => a.isFrozen);
+                    default:
+                        return areas;
+                }
             }
 
             static sortAreas(areas, criteria) {
                 const copy = [...areas];
                 switch (criteria) {
                     case 'neglected':
-                        return copy.sort((a, b) => b.getDecayStatus().ratio - a.getDecayStatus().ratio);
+                        return copy.sort((a, b) => {
+                            if (a.isFrozen !== b.isFrozen) return a.isFrozen ? 1 : -1;
+                            return b.getDecayStatus().ratio - a.getDecayStatus().ratio;
+                        });
                     case 'recent':
                         return copy.sort((a, b) => (b.lastEngagedAt || 0) - (a.lastEngagedAt || 0));
                     case 'frequent':
                         return copy.sort((a, b) => b.totalCount - a.totalCount);
+                    case 'momentum':
+                        return copy.sort((a, b) => b.getMomentumScore() - a.getMomentumScore());
                     default:
                         return copy;
                 }
@@ -390,7 +688,228 @@
         }
 
         // ============================================================================
-        // 4. AUTH SERVICE (Popup + Redirect Fallback & Hata Raporlama)
+        // 4. INTERACTIVE GUIDE DRAWER MANAGER (Reuses DomainArea for Live Sandbox)
+        // ============================================================================
+        class GuideDrawerManager {
+            constructor() {
+                this.drawer = document.getElementById('guide-drawer');
+                this.slider = document.getElementById('sim-days-slider');
+                this.daysLabel = document.getElementById('sim-days-label');
+                this.previewContainer = document.getElementById('sim-card-preview');
+                this.conceptDisplay = document.getElementById('guide-concept-display');
+                
+                this.simulatedDaysOffset = 0;
+                this.concepts = {
+                    decay: {
+                        title: 'Zincir Kırma Yerine "Görsel Soğuma" (Visual Decay)',
+                        icon: 'thermometer-snowflake',
+                        color: 'text-amber-400',
+                        text: 'Birden fazla alanda ilerlerken birine 10 gün dokunmamak başarısızlık değildir. FocusPulse kırmızı alarm vermez; kartın rengi ve canlılığı belirlediğin ideal ritme göre yavaşça solar. Böylece hangi alanın tozlanmaya başladığını suçluluk duymadan görürsün.'
+                    },
+                    momentum: {
+                        title: 'Sıfırlanmayan Üstel Momentum Skoru (%0 - %100)',
+                        icon: 'activity',
+                        color: 'text-emerald-400',
+                        text: 'Aylarca emek verdiğin bir konuya 1 hafta ara verdin diye birikimin sıfırlanmaz. Momentum çubuğu üstel sönümleme (exponential decay) matematiği kullanır: düzenli çalıştıkça güçlenir, ara verdiğinde ise sıfıra düşmek yerine yavaşça sönümlenir.'
+                    },
+                    microstep: {
+                        title: 'Başlama Sürtünmesini Kıran "Sıradaki Küçük Adım"',
+                        icon: 'corner-down-right',
+                        color: 'text-indigo-400',
+                        text: 'Uzun süre ara verilen bir projeye dönerken en büyük engel "nerede kalmıştım?" belirsizliğidir. Kartın üzerinde duran mikro adım notu, bir sonraki oturumda düşünmeden doğrudan eyleme geçmeni sağlar.'
+                    },
+                    freeze: {
+                        title: 'Suçluluksuz Mola (Freeze) & Ağırlıklı Karar Çarkı',
+                        icon: 'dices',
+                        color: 'text-sky-400',
+                        text: 'Yoğun dönemlerde bir alanı silmek yerine Dondur (kar tanesi ikonu) diyerek askıya alabilirsin. Boş vaktin olduğunda ise "Bana Bir Alan Seç" butonu soğumaya yüz tutmuş alanlara daha yüksek ağırlık vererek sana odak önerir.'
+                    }
+                };
+
+                this._initDemoArea();
+                this._bindEvents();
+                this.selectConcept('decay');
+                this.renderSimulator();
+            }
+
+            _initDemoArea() {
+                // Gerçek DomainArea sınıfını kullanarak örnek bir geçmiş oluştur
+                const now = new Date();
+                const sampleLogs = [0, 3, 7, 11, 16, 22, 27].map(daysAgo => ({
+                    date: new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, 12, 0),
+                    note: daysAgo === 0 ? 'Stepper motor sürücü kalibrasyonu yapıldı' : ''
+                }));
+
+                this.demoArea = new DomainArea({
+                    id: 'demo-cnc',
+                    name: 'CNC & Prototipleme (Örnek)',
+                    color: '#10b981',
+                    targetCadenceDays: 7,
+                    nextStep: 'G-code simülasyonunda Z ekseni sıfırlamasını test et',
+                    logs: sampleLogs
+                });
+            }
+
+            _bindEvents() {
+                document.getElementById('btn-toggle-guide').addEventListener('click', () => this.toggle());
+                document.getElementById('btn-close-guide').addEventListener('click', () => this.setOpen(false));
+
+                this.slider.addEventListener('input', (e) => {
+                    this.simulatedDaysOffset = Number(e.target.value);
+                    this.renderSimulator();
+                });
+
+                document.querySelectorAll('.guide-tab').forEach(tab => {
+                    tab.addEventListener('click', () => this.selectConcept(tab.dataset.concept));
+                });
+            }
+
+            toggle() {
+                const isHidden = this.drawer.classList.contains('hidden');
+                this.setOpen(isHidden);
+            }
+
+            setOpen(open) {
+                this.drawer.classList.toggle('hidden', !open);
+                if (open) {
+                    this.renderSimulator();
+                    lucide.createIcons({ root: this.drawer });
+                }
+            }
+
+            selectConcept(key) {
+                const item = this.concepts[key];
+                if (!item) return;
+
+                document.querySelectorAll('.guide-tab').forEach(btn => {
+                    const isActive = btn.dataset.concept === key;
+                    btn.className = isActive
+                        ? 'guide-tab px-3 py-2 rounded-xl text-xs font-medium text-left bg-indigo-600 text-white border border-indigo-500 transition-all-smooth'
+                        : 'guide-tab px-3 py-2 rounded-xl text-xs font-medium text-left bg-surface text-slate-400 hover:text-white border border-border transition-all-smooth';
+                });
+
+                this.conceptDisplay.innerHTML = `
+                    <div class="flex items-center gap-2 mb-1.5">
+                        <i data-lucide="${item.icon}" class="w-4 h-4 ${item.color}"></i>
+                        <h4 class="text-xs sm:text-sm font-bold text-white">${item.title}</h4>
+                    </div>
+                    <p class="text-xs text-slate-300 leading-relaxed">${item.text}</p>
+                `;
+                lucide.createIcons({ root: this.conceptDisplay });
+            }
+
+            renderSimulator() {
+                const now = new Date();
+                // Kullanıcının kaydırıcıyla seçtiği gün kadar "geleceğe" giderek simüle et
+                const simulatedRefDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + this.simulatedDaysOffset, 12, 0);
+                
+                this.daysLabel.textContent = this.simulatedDaysOffset === 0 
+                    ? '0 gün (Bugün)' 
+                    : `${this.simulatedDaysOffset} gün geçti`;
+
+                const decay = this.demoArea.getDecayStatus(simulatedRefDate);
+                const lastSeenText = this.demoArea.getFormattedLastSeen(simulatedRefDate);
+                const momentum = this.demoArea.getMomentumScore(simulatedRefDate);
+                const activity30 = this.demoArea.getLast30DaysActivity(simulatedRefDate);
+
+                const heatmapHTML = activity30.map(day => 
+                    `<span class="flex-1 h-2 rounded-[2px]" style="background-color: ${day.active ? this.demoArea.color : '#232734'}; opacity: ${day.active ? '0.95' : '0.6'}"></span>`
+                ).join('');
+
+                this.previewContainer.innerHTML = `
+                    <div class="bg-card border ${decay.cardClass} rounded-2xl p-4 transition-all-smooth">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${this.demoArea.color}"></span>
+                                <span class="font-bold text-white text-sm">${this.demoArea.name}</span>
+                            </div>
+                            <span class="text-[10px] font-medium px-2 py-0.5 rounded-full ${decay.badgeClass}">${decay.label}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 mt-1.5">${lastSeenText} • Hedef: ${this.demoArea.targetCadenceDays}g</div>
+                        
+                        <div class="mt-3">
+                            <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                                <span>Momentum Gücü</span>
+                                <span class="font-semibold text-slate-200">%${momentum}</span>
+                            </div>
+                            <div class="h-1.5 w-full bg-surface rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all-smooth" style="width: ${momentum}%; background-color: ${this.demoArea.color}"></div>
+                            </div>
+                        </div>
+
+                        <div class="mt-3 flex items-center gap-[2px]">${heatmapHTML}</div>
+
+                        <div class="mt-3 text-[11px] bg-indigo-500/5 border border-indigo-500/20 text-indigo-200/90 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5">
+                            <i data-lucide="corner-down-right" class="w-3 h-3 text-indigo-400 shrink-0"></i>
+                            <span class="truncate">${this.demoArea.nextStep}</span>
+                        </div>
+
+                        <div class="mt-3 pt-2.5 border-t border-border/60 flex justify-between items-center">
+                            <span class="text-[11px] text-slate-400"><strong>${this.demoArea.totalCount}x</strong> gündem oldu</span>
+                            <button id="btn-sim-checkin" type="button" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium rounded-lg flex items-center gap-1 transition-all-smooth">
+                                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                İlgilendim
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                lucide.createIcons({ root: this.previewContainer });
+                document.getElementById('btn-sim-checkin').onclick = () => {
+                    this.simulatedDaysOffset = 0;
+                    this.slider.value = 0;
+                    this.demoArea.addLog(new Date(), 'Canlı simülasyon testi');
+                    this.renderSimulator();
+                };
+            }
+        }
+
+        // ============================================================================
+        // 5. TOAST NOTIFICATION MANAGER (Error Recovery & Undo Feedback)
+        // ============================================================================
+        class ToastManager {
+            constructor(containerId) {
+                this.container = document.getElementById(containerId);
+            }
+
+            show({ message, actionText = null, onAction = null, duration = 6000, type = 'info' }) {
+                const toast = document.createElement('div');
+                const borderColor = type === 'error' ? 'border-rose-500/40' : 'border-indigo-500/40';
+                toast.className = `pointer-events-auto bg-card border ${borderColor} text-slate-200 px-4 py-3 rounded-xl shadow-2xl flex items-center justify-between gap-3 text-xs transition-all-smooth transform translate-y-2 opacity-0`;
+                
+                toast.innerHTML = `
+                    <span class="leading-snug">${message}</span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        ${actionText ? `<button class="toast-action px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-lg transition-all-smooth">${actionText}</button>` : ''}
+                        <button class="toast-close text-slate-500 hover:text-white"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                `;
+
+                this.container.appendChild(toast);
+                lucide.createIcons({ root: toast });
+
+                requestAnimationFrame(() => {
+                    toast.classList.remove('translate-y-2', 'opacity-0');
+                });
+
+                const dismiss = () => {
+                    toast.classList.add('opacity-0', 'translate-y-2');
+                    setTimeout(() => toast.remove(), 220);
+                };
+
+                if (actionText && onAction) {
+                    toast.querySelector('.toast-action').onclick = () => {
+                        onAction();
+                        dismiss();
+                    };
+                }
+                toast.querySelector('.toast-close').onclick = dismiss;
+                setTimeout(dismiss, duration);
+            }
+        }
+
+        // ============================================================================
+        // 6. AUTH SERVICE
         // ============================================================================
         class AuthService {
             constructor(auth) {
@@ -405,7 +924,6 @@
                 try {
                     await signInWithPopup(this.auth, this.provider);
                 } catch (error) {
-                    console.error("Popup giriş hatası:", error.code, error.message);
                     if (error.code === 'auth/popup-blocked' || error.code === 'auth/cancelled-popup-request') {
                         await signInWithRedirect(this.auth, this.provider);
                     } else {
@@ -420,23 +938,17 @@
                 try {
                     await getRedirectResult(this.auth);
                 } catch (error) {
-                    console.error("Redirect giriş hatası:", error.code, error.message);
                     errorBox.textContent = `Yönlendirme Hatası (${error.code}): ${error.message}`;
                     errorBox.classList.remove('hidden');
                 }
             }
 
-            logout() {
-                return signOut(this.auth);
-            }
-
-            onUserChange(callback) {
-                onAuthStateChanged(this.auth, callback);
-            }
+            logout() { return signOut(this.auth); }
+            onUserChange(callback) { onAuthStateChanged(this.auth, callback); }
         }
 
         // ============================================================================
-        // 5. UI MANAGER (Single Responsibility: DOM Manipülasyonu ve Render)
+        // 7. UI MANAGER (DOM Rendering & Event Delegation)
         // ============================================================================
         class UIManager {
             constructor(callbacks) {
@@ -448,14 +960,14 @@
                     pinnedSection: document.getElementById('pinned-section'),
                     pinnedGrid: document.getElementById('pinned-grid'),
                     emptyState: document.getElementById('empty-state'),
+                    emptyStateText: document.getElementById('empty-state-text'),
                     nudgeContainer: document.getElementById('nudge-container'),
                     statTotal: document.getElementById('stat-total-areas'),
+                    statFrozen: document.getElementById('stat-frozen-count'),
                     statNeglected: document.getElementById('stat-most-neglected'),
                     statNeglectedDays: document.getElementById('stat-neglected-days'),
                     balanceBar: document.getElementById('balance-bar'),
                     balanceLegend: document.getElementById('balance-legend'),
-                    areaModal: document.getElementById('area-modal'),
-                    checkinModal: document.getElementById('checkin-modal'),
                     sortSelect: document.getElementById('sort-select')
                 };
                 this._bindEvents();
@@ -464,39 +976,68 @@
             _bindEvents() {
                 document.getElementById('btn-login').addEventListener('click', () => this.callbacks.onLogin());
                 document.getElementById('btn-logout').addEventListener('click', () => this.callbacks.onLogout());
+                document.getElementById('btn-spin-wheel').addEventListener('click', () => this.callbacks.onSpinWheel());
                 
-                document.getElementById('btn-open-modal').addEventListener('click', () => this.toggleModal('area-modal', true));
-                document.getElementById('btn-close-modal').addEventListener('click', () => this.toggleModal('area-modal', false));
-                document.getElementById('btn-cancel-modal').addEventListener('click', () => this.toggleModal('area-modal', false));
-                
-                document.getElementById('area-form').addEventListener('submit', (e) => {
-                    e.preventDefault();
-                    const name = document.getElementById('input-name').value.trim();
-                    const targetCadenceDays = document.getElementById('input-cadence').value;
-                    const color = document.getElementById('input-color').value;
-                    if (name) {
-                        this.callbacks.onCreateArea({ name, targetCadenceDays, color });
-                        e.target.reset();
-                        this.toggleModal('area-modal', false);
-                    }
+                document.getElementById('btn-open-create').addEventListener('click', () => this.openAreaModal(null));
+
+                document.querySelectorAll('[data-close-modal]').forEach(btn => {
+                    btn.addEventListener('click', () => this.toggleModal(btn.dataset.closeModal, false));
                 });
 
-                document.getElementById('btn-close-checkin').addEventListener('click', () => this.toggleModal('checkin-modal', false));
+                document.getElementById('area-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const editId = document.getElementById('edit-area-id').value;
+                    const payload = {
+                        name: document.getElementById('input-name').value.trim(),
+                        targetCadenceDays: Number(document.getElementById('input-cadence').value),
+                        color: document.getElementById('input-color').value,
+                        nextStep: document.getElementById('input-next-step').value.trim()
+                    };
+                    if (!payload.name) return;
+
+                    if (editId) {
+                        this.callbacks.onUpdateArea(editId, payload);
+                    } else {
+                        this.callbacks.onCreateArea(payload);
+                    }
+                    this.toggleModal('area-modal', false);
+                });
+
                 document.getElementById('checkin-form').addEventListener('submit', (e) => {
                     e.preventDefault();
                     const areaId = document.getElementById('checkin-area-id').value;
+                    const dateVal = document.getElementById('checkin-date').value;
                     const note = document.getElementById('checkin-note').value;
-                    this.callbacks.onCheckIn(areaId, note);
-                    document.getElementById('checkin-note').value = '';
+                    const nextStep = document.getElementById('checkin-next-step').value;
+
+                    const selectedDate = dateVal ? new Date(`${dateVal}T12:00:00`) : new Date();
+                    this.callbacks.onDetailedCheckIn(areaId, { date: selectedDate, note, nextStep });
                     this.toggleModal('checkin-modal', false);
                 });
 
+                document.querySelectorAll('.filter-pill').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.querySelectorAll('.filter-pill').forEach(b => {
+                            b.className = 'filter-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-slate-400 hover:text-white border border-border transition-all-smooth';
+                        });
+                        btn.className = 'filter-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white transition-all-smooth';
+                        this.callbacks.onFilterChange(btn.dataset.filter);
+                    });
+                });
+
                 this.elements.sortSelect.addEventListener('change', (e) => this.callbacks.onSortChange(e.target.value));
+
+                document.getElementById('btn-export-json').addEventListener('click', () => this.callbacks.onExportJSON());
+                document.getElementById('input-import-json').addEventListener('change', (e) => {
+                    if (e.target.files.length > 0) {
+                        this.callbacks.onImportJSON(e.target.files[0]);
+                        e.target.value = '';
+                    }
+                });
             }
 
             toggleModal(modalId, show) {
-                const el = document.getElementById(modalId);
-                el.classList.toggle('hidden', !show);
+                document.getElementById(modalId).classList.toggle('hidden', !show);
             }
 
             showAuth() {
@@ -509,55 +1050,145 @@
                 this.elements.appView.classList.remove('hidden');
             }
 
+            openAreaModal(area = null) {
+                const titleEl = document.getElementById('area-modal-title');
+                const idInput = document.getElementById('edit-area-id');
+                const nameInput = document.getElementById('input-name');
+                const cadenceInput = document.getElementById('input-cadence');
+                const colorInput = document.getElementById('input-color');
+                const nextStepInput = document.getElementById('input-next-step');
+
+                if (area) {
+                    titleEl.textContent = `Alanı Düzenle: ${area.name}`;
+                    idInput.value = area.id;
+                    nameInput.value = area.name;
+                    cadenceInput.value = area.targetCadenceDays;
+                    colorInput.value = area.color;
+                    nextStepInput.value = area.nextStep || '';
+                } else {
+                    titleEl.textContent = 'Yeni İlgi Alanı';
+                    idInput.value = '';
+                    nameInput.value = '';
+                    cadenceInput.value = 7;
+                    colorInput.value = '#6366f1';
+                    nextStepInput.value = '';
+                }
+                this.toggleModal('area-modal', true);
+                nameInput.focus();
+            }
+
             openCheckInModal(area) {
                 document.getElementById('checkin-area-id').value = area.id;
-                document.getElementById('checkin-title').textContent = `${area.name} — Gündeme Al`;
+                document.getElementById('checkin-title').textContent = `${area.name} — Kayıt & Geçmiş`;
                 
-                const historyList = document.getElementById('checkin-history-list');
-                if (!area.logs.length) {
-                    historyList.innerHTML = '<li class="text-slate-500 italic">Henüz kayıt bulunmuyor.</li>';
-                } else {
-                    historyList.innerHTML = area.logs.map(log => {
-                        const dateStr = log.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
-                        return `<li class="flex justify-between items-start bg-surface p-2 rounded-lg border border-border/50">
-                            <span class="text-slate-300">${log.note || '<span class="text-slate-500">Hızlı check-in</span>'}</span>
-                            <span class="text-[11px] text-slate-500 shrink-0 ml-2">${dateStr}</span>
-                        </li>`;
-                    }).join('');
-                }
+                const avgCadence = area.getAverageCadenceDays();
+                const momentum = area.getMomentumScore();
+                document.getElementById('checkin-metrics-subtitle').textContent = 
+                    `Hedef Ritim: ${area.targetCadenceDays}g • Gerçekleşen Ort: ${avgCadence ? avgCadence + 'g' : 'Yetersiz veri'} • Momentum: %${momentum}`;
+
+                const today = new Date();
+                const yyyy = today.getFullYear();
+                const mm = String(today.getMonth() + 1).padStart(2, '0');
+                const dd = String(today.getDate()).padStart(2, '0');
+                document.getElementById('checkin-date').value = `${yyyy}-${mm}-${dd}`;
+                document.getElementById('checkin-note').value = '';
+                document.getElementById('checkin-next-step').value = area.nextStep || '';
+
+                this.renderCheckInHistoryList(area);
                 this.toggleModal('checkin-modal', true);
             }
 
-            renderDashboard(areas, sortCriteria) {
-                this._renderStats(areas);
-                this._renderNudge(areas);
-
-                if (areas.length === 0) {
-                    this.elements.emptyState.classList.remove('hidden');
-                    this.elements.areasGrid.innerHTML = '';
-                    this.elements.pinnedSection.classList.add('hidden');
+            renderCheckInHistoryList(area) {
+                const historyList = document.getElementById('checkin-history-list');
+                if (!area.logs.length) {
+                    historyList.innerHTML = '<li class="text-slate-500 italic py-4 text-center">Henüz etkileşim kaydı bulunmuyor.</li>';
                     return;
                 }
 
-                this.elements.emptyState.classList.add('hidden');
+                historyList.innerHTML = area.logs.map(log => {
+                    const dateStr = log.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+                    return `<li class="flex justify-between items-center gap-2 bg-surface p-2.5 rounded-xl border border-border/60 group">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-slate-200 truncate">${log.note || '<span class="text-slate-500 italic">Hızlı check-in</span>'}</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">${dateStr}</div>
+                        </div>
+                        <button type="button" data-delete-log-area="${area.id}" data-delete-log-id="${log.id}" title="Bu Kaydı Sil" 
+                                class="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-all-smooth shrink-0">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </li>`;
+                }).join('');
 
-                const pinned = areas.filter(a => a.isPinned);
-                if (pinned.length > 0) {
+                lucide.createIcons({ root: historyList });
+                historyList.querySelectorAll('[data-delete-log-id]').forEach(btn => {
+                    btn.onclick = () => this.callbacks.onDeleteLog(btn.dataset.deleteLogArea, btn.dataset.deleteLogId);
+                });
+            }
+
+            showWheelSuggestion(area) {
+                if (!area) return;
+                this.elements.nudgeContainer.classList.remove('hidden');
+                this.elements.nudgeContainer.innerHTML = `
+                    <div class="bg-gradient-to-r from-indigo-500/15 via-purple-500/10 to-card border border-indigo-500/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+                        <div class="flex items-start sm:items-center gap-3">
+                            <span class="p-2 bg-indigo-500/20 rounded-xl text-indigo-300 shrink-0"><i data-lucide="dices" class="w-5 h-5"></i></span>
+                            <div>
+                                <div class="text-xs font-semibold text-indigo-300 uppercase tracking-wider">Karar Çarkı Önerisi</div>
+                                <p class="text-sm text-slate-200 mt-0.5">
+                                    Bugün <strong class="text-white">${area.name}</strong> ile ilgilenmeye ne dersin? (${area.getFormattedLastSeen().toLowerCase()})
+                                    ${area.nextStep ? `<span class="block text-xs text-slate-400 mt-1">↳ Sıradaki adım: <em class="text-slate-200">"${area.nextStep}"</em></span>` : ''}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button data-quick-checkin="${area.id}" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl transition-all-smooth">
+                                Tamam, İlgilendim
+                            </button>
+                            <button onclick="document.getElementById('nudge-container').classList.add('hidden')" class="p-2 text-slate-400 hover:text-white">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                lucide.createIcons({ root: this.elements.nudgeContainer });
+                this._attachDynamicListeners();
+            }
+
+            renderDashboard(areas, filterType, sortCriteria) {
+                this._renderStats(areas);
+                this._renderDefaultNudge(areas);
+
+                const pinned = areas.filter(a => a.isPinned && !a.isFrozen);
+                if (pinned.length > 0 && filterType === 'all') {
                     this.elements.pinnedSection.classList.remove('hidden');
                     this.elements.pinnedGrid.innerHTML = pinned.map(a => this._createCardHTML(a)).join('');
                 } else {
                     this.elements.pinnedSection.classList.add('hidden');
                 }
 
-                const sorted = InsightEngine.sortAreas(areas, sortCriteria);
-                this.elements.areasGrid.innerHTML = sorted.map(a => this._createCardHTML(a)).join('');
+                const filtered = InsightEngine.filterAreas(areas, filterType);
+                const sorted = InsightEngine.sortAreas(filtered, sortCriteria);
 
-                this._attachCardListeners(areas);
+                if (sorted.length === 0) {
+                    this.elements.emptyState.classList.remove('hidden');
+                    this.elements.emptyStateText.textContent = areas.length === 0 
+                        ? 'Henüz takip ettiğin bir alan eklemedin.' 
+                        : 'Bu filtreye uyan bir alan bulunmuyor.';
+                    this.elements.areasGrid.innerHTML = '';
+                } else {
+                    this.elements.emptyState.classList.add('hidden');
+                    this.elements.areasGrid.innerHTML = sorted.map(a => this._createCardHTML(a)).join('');
+                }
+
+                this._attachDynamicListeners();
                 lucide.createIcons();
             }
 
             _renderStats(areas) {
-                this.elements.statTotal.textContent = areas.length;
+                const activeCount = areas.filter(a => !a.isFrozen).length;
+                const frozenCount = areas.length - activeCount;
+                this.elements.statTotal.textContent = activeCount;
+                this.elements.statFrozen.textContent = frozenCount > 0 ? `aktif (+${frozenCount} donduruldu)` : 'disiplin takipte';
                 
                 const neglected = InsightEngine.getMostNeglected(areas);
                 if (neglected) {
@@ -582,16 +1213,17 @@
                 }
             }
 
-            _renderNudge(areas) {
+            _renderDefaultNudge(areas) {
                 const neglected = InsightEngine.getMostNeglected(areas);
                 if (neglected && neglected.getDecayStatus().ratio > 1.2) {
                     this.elements.nudgeContainer.classList.remove('hidden');
                     this.elements.nudgeContainer.innerHTML = `
                         <div class="bg-indigo-500/10 border border-indigo-500/25 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div class="flex items-center gap-3">
-                                <span class="text-indigo-400"><i data-lucide="sparkles" class="w-5 h-5"></i></span>
+                                <span class="text-indigo-400 shrink-0"><i data-lucide="sparkles" class="w-5 h-5"></i></span>
                                 <p class="text-sm text-slate-200">
-                                    <strong class="text-white">${neglected.name}</strong> için ideal ritmin (${neglected.targetCadenceDays} gün) biraz gerisindesin (${neglected.getFormattedLastSeen().toLowerCase()}). Bugün kısa bir temas kurmak ister misin?
+                                    <strong class="text-white">${neglected.name}</strong> için ideal ritmin (${neglected.targetCadenceDays}g) gerisindesin (${neglected.getFormattedLastSeen().toLowerCase()}).
+                                    ${neglected.nextStep ? `<span class="text-xs text-slate-400 block sm:inline sm:ml-1">Sıradaki adım: <em class="text-slate-300">"${neglected.nextStep}"</em></span>` : ''}
                                 </p>
                             </div>
                             <button data-quick-checkin="${neglected.id}" class="shrink-0 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg transition-all-smooth">
@@ -607,19 +1239,35 @@
             _createCardHTML(area) {
                 const decay = area.getDecayStatus();
                 const lastSeenText = area.getFormattedLastSeen();
+                const avgCadence = area.getAverageCadenceDays();
+                const momentum = area.getMomentumScore();
+                const activity30 = area.getLast30DaysActivity();
                 const lastNote = area.logs.length > 0 && area.logs[0].note ? area.logs[0].note : null;
+
+                const heatmapHTML = activity30.map(day => 
+                    `<span class="flex-1 h-2 rounded-[2px] transition-all-smooth" 
+                           style="background-color: ${day.active ? area.color : '#232734'}; opacity: ${day.active ? '0.95' : '0.6'}" 
+                           title="${day.dateLabel}: ${day.active ? 'İlgilenildi' : 'Boş'}"></span>`
+                ).join('');
 
                 return `
                 <div class="bg-card border ${decay.cardClass} rounded-2xl p-5 flex flex-col justify-between transition-all-smooth hover:translate-y-[-2px]">
                     <div>
                         <div class="flex items-start justify-between gap-2">
-                            <div class="flex items-center gap-2.5">
+                            <div class="flex items-center gap-2.5 min-w-0">
                                 <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${area.color}"></span>
-                                <h3 class="font-bold text-white text-base tracking-tight">${area.name}</h3>
+                                <h3 class="font-bold text-white text-base tracking-tight truncate">${area.name}</h3>
                             </div>
-                            <div class="flex items-center gap-1">
+                            <div class="flex items-center gap-0.5 shrink-0">
+                                <button data-edit-id="${area.id}" title="Düzenle" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-500 hover:text-white">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button data-freeze-id="${area.id}" title="${area.isFrozen ? 'Dondurmayı Kaldır (Aktifleştir)' : 'Askıya Al / Dondur'}" 
+                                        class="p-1.5 rounded-lg hover:bg-slate-800 ${area.isFrozen ? 'text-sky-400' : 'text-slate-500 hover:text-sky-400'}">
+                                    <i data-lucide="${area.isFrozen ? 'play' : 'snowflake'}" class="w-3.5 h-3.5"></i>
+                                </button>
                                 <button data-pin-id="${area.id}" title="${area.isPinned ? 'Sabitlemeyi Kaldır' : 'Günün Gündemine Sabitle'}" 
-                                        class="p-1.5 rounded-lg hover:bg-slate-800 ${area.isPinned ? 'text-indigo-400' : 'text-slate-500'}">
+                                        class="p-1.5 rounded-lg hover:bg-slate-800 ${area.isPinned ? 'text-indigo-400' : 'text-slate-500 hover:text-indigo-400'}">
                                     <i data-lucide="pin" class="w-3.5 h-3.5"></i>
                                 </button>
                                 <button data-delete-id="${area.id}" title="Alanı Sil" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-500 hover:text-rose-400">
@@ -628,25 +1276,48 @@
                             </div>
                         </div>
 
-                        <div class="mt-3 flex items-center gap-2">
+                        <div class="mt-3 flex flex-wrap items-center gap-2">
                             <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full ${decay.badgeClass}">
                                 ${decay.label}
                             </span>
                             <span class="text-xs text-slate-400">• ${lastSeenText}</span>
                         </div>
 
-                        ${lastNote ? `<p class="mt-3 text-xs text-slate-400 bg-surface/80 px-3 py-2 rounded-lg border border-border/50 truncate">"${lastNote}"</p>` : ''}
+                        <div class="mt-3.5">
+                            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                                <span>Momentum Gücü</span>
+                                <span class="font-medium text-slate-300">%${momentum}</span>
+                            </div>
+                            <div class="h-1.5 w-full bg-surface rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all-smooth" style="width: ${momentum}%; background-color: ${area.color}"></div>
+                            </div>
+                        </div>
+
+                        <div class="mt-3">
+                            <div class="flex justify-between text-[10px] text-slate-500 mb-1">
+                                <span>Son 30 Gün</span>
+                                <span>Bugün</span>
+                            </div>
+                            <div class="flex items-center gap-[2px]">${heatmapHTML}</div>
+                        </div>
+
+                        ${area.nextStep ? `
+                            <div class="mt-3 text-xs bg-indigo-500/5 border border-indigo-500/20 text-indigo-200/90 px-3 py-2 rounded-xl flex items-start gap-2">
+                                <i data-lucide="corner-down-right" class="w-3.5 h-3.5 text-indigo-400 shrink-0 mt-0.5"></i>
+                                <span class="line-clamp-2">${area.nextStep}</span>
+                            </div>` : ''}
+
+                        ${lastNote ? `<p class="mt-2.5 text-[11px] text-slate-400 bg-surface/80 px-3 py-1.5 rounded-lg border border-border/50 truncate">Son not: "${lastNote}"</p>` : ''}
                     </div>
 
-                    <div class="mt-5 pt-4 border-t border-border/60 flex items-center justify-between">
-                        <div class="text-xs text-slate-400">
-                            <strong class="text-slate-200 font-semibold">${area.totalCount}x</strong> gündem oldu
-                            <span class="text-slate-600 mx-1">|</span>
-                            <span>Ritim: ${area.targetCadenceDays}g</span>
+                    <div class="mt-4 pt-3.5 border-t border-border/60 flex items-center justify-between gap-2">
+                        <div class="text-[11px] text-slate-400 leading-tight">
+                            <div><strong class="text-slate-200 font-semibold">${area.totalCount}x</strong> gündem oldu</div>
+                            <div class="text-slate-500 mt-0.5">Hedef: ${area.targetCadenceDays}g ${avgCadence ? `| Ort: ${avgCadence}g` : ''}</div>
                         </div>
-                        <div class="flex items-center gap-1.5">
-                            <button data-modal-checkin="${area.id}" title="Notla Kaydet & Geçmiş" class="p-2 bg-surface hover:bg-slate-800 border border-border text-slate-300 rounded-xl transition-all-smooth">
-                                <i data-lucide="file-text" class="w-4 h-4"></i>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button data-modal-checkin="${area.id}" title="Detaylı Kayıt & Geçmiş Loglar" class="p-2 bg-surface hover:bg-slate-800 border border-border text-slate-300 rounded-xl transition-all-smooth">
+                                <i data-lucide="history" class="w-4 h-4"></i>
                             </button>
                             <button data-quick-checkin="${area.id}" class="px-3 py-2 bg-slate-800 hover:bg-emerald-600 text-slate-200 hover:text-white text-xs font-medium rounded-xl flex items-center gap-1.5 transition-all-smooth">
                                 <i data-lucide="check" class="w-3.5 h-3.5"></i>
@@ -657,15 +1328,18 @@
                 </div>`;
             }
 
-            _attachCardListeners(areas) {
+            _attachDynamicListeners() {
                 document.querySelectorAll('[data-quick-checkin]').forEach(btn => {
-                    btn.onclick = () => this.callbacks.onCheckIn(btn.dataset.quickCheckin, '');
+                    btn.onclick = () => this.callbacks.onQuickCheckIn(btn.dataset.quickCheckin);
                 });
                 document.querySelectorAll('[data-modal-checkin]').forEach(btn => {
-                    btn.onclick = () => {
-                        const area = areas.find(a => a.id === btn.dataset.modalCheckin);
-                        if (area) this.openCheckInModal(area);
-                    };
+                    btn.onclick = () => this.callbacks.onOpenCheckInModal(btn.dataset.modalCheckin);
+                });
+                document.querySelectorAll('[data-edit-id]').forEach(btn => {
+                    btn.onclick = () => this.callbacks.onOpenEditModal(btn.dataset.editId);
+                });
+                document.querySelectorAll('[data-freeze-id]').forEach(btn => {
+                    btn.onclick = () => this.callbacks.onToggleFreeze(btn.dataset.freezeId);
                 });
                 document.querySelectorAll('[data-pin-id]').forEach(btn => {
                     btn.onclick = () => this.callbacks.onTogglePin(btn.dataset.pinId);
@@ -677,27 +1351,49 @@
         }
 
         // ============================================================================
-        // 6. APPLICATION CONTROLLER (Orkestrasyon)
+        // 8. APPLICATION CONTROLLER (Orchestration & State Management)
         // ============================================================================
         class FocusPulseApp {
             constructor(authService, repository) {
                 this.authService = authService;
                 this.repository = repository;
+                this.toast = new ToastManager('toast-container');
+                this.guide = new GuideDrawerManager();
                 this.currentUser = null;
                 this.areas = [];
+                this.filterType = 'all';
                 this.sortCriteria = 'neglected';
 
                 this.ui = new UIManager({
                     onLogin: () => this.authService.login(),
                     onLogout: () => this.authService.logout(),
                     onCreateArea: (data) => this.handleCreateArea(data),
-                    onCheckIn: (areaId, note) => this.handleCheckIn(areaId, note),
-                    onTogglePin: (areaId) => this.handleTogglePin(areaId),
-                    onDeleteArea: (areaId) => this.handleDeleteArea(areaId),
-                    onSortChange: (criteria) => {
-                        this.sortCriteria = criteria;
-                        this.ui.renderDashboard(this.areas, this.sortCriteria);
-                    }
+                    onUpdateArea: (id, data) => this.handleUpdateArea(id, data),
+                    onQuickCheckIn: (id) => this.handleQuickCheckIn(id),
+                    onDetailedCheckIn: (id, payload) => this.handleDetailedCheckIn(id, payload),
+                    onDeleteLog: (areaId, logId) => this.handleDeleteLog(areaId, logId),
+                    onOpenCheckInModal: (id) => {
+                        const area = this.areas.find(a => a.id === id);
+                        if (area) this.ui.openCheckInModal(area);
+                    },
+                    onOpenEditModal: (id) => {
+                        const area = this.areas.find(a => a.id === id);
+                        if (area) this.ui.openAreaModal(area);
+                    },
+                    onTogglePin: (id) => this.handleTogglePin(id),
+                    onToggleFreeze: (id) => this.handleToggleFreeze(id),
+                    onDeleteArea: (id) => this.handleDeleteArea(id),
+                    onSpinWheel: () => this.handleSpinWheel(),
+                    onFilterChange: (filter) => {
+                        this.filterType = filter;
+                        this.refreshUI();
+                    },
+                    onSortChange: (sort) => {
+                        this.sortCriteria = sort;
+                        this.refreshUI();
+                    },
+                    onExportJSON: () => this.handleExportJSON(),
+                    onImportJSON: (file) => this.handleImportJSON(file)
                 });
             }
 
@@ -709,6 +1405,10 @@
                     if (user) {
                         this.ui.showApp();
                         await this.loadData();
+                        // İlk kez giren kullanıcılar için rehberi otomatik aç
+                        if (this.areas.length === 0) {
+                            this.guide.setOpen(true);
+                        }
                     } else {
                         this.areas = [];
                         this.ui.showAuth();
@@ -716,51 +1416,185 @@
                 });
             }
 
+            refreshUI() {
+                this.ui.renderDashboard(this.areas, this.filterType, this.sortCriteria);
+            }
+
             async loadData() {
                 if (!this.currentUser) return;
                 this.areas = await this.repository.getAll(this.currentUser.uid);
-                this.ui.renderDashboard(this.areas, this.sortCriteria);
+                this.refreshUI();
             }
 
             async handleCreateArea(data) {
                 const newArea = await this.repository.create(this.currentUser.uid, data);
                 this.areas.push(newArea);
-                this.ui.renderDashboard(this.areas, this.sortCriteria);
+                this.refreshUI();
+                this.toast.show({ message: `<strong>${newArea.name}</strong> eklendi.` });
             }
 
-            async handleCheckIn(areaId, note) {
+            async handleUpdateArea(areaId, { name, targetCadenceDays, color, nextStep }) {
                 const area = this.areas.find(a => a.id === areaId);
                 if (!area) return;
-                await this.repository.logEngagement(this.currentUser.uid, area, note);
-                this.ui.renderDashboard(this.areas, this.sortCriteria);
+                area.name = name;
+                area.targetCadenceDays = targetCadenceDays;
+                area.color = color;
+                area.nextStep = nextStep;
+
+                await this.repository.syncArea(this.currentUser.uid, area);
+                this.refreshUI();
+                this.toast.show({ message: `<strong>${area.name}</strong> güncellendi.` });
+            }
+
+            async handleQuickCheckIn(areaId) {
+                const area = this.areas.find(a => a.id === areaId);
+                if (!area) return;
+
+                const addedLog = area.addLog(new Date(), '');
+                if (area.isFrozen) area.isFrozen = false;
+                
+                await this.repository.syncArea(this.currentUser.uid, area);
+                this.refreshUI();
+
+                this.toast.show({
+                    message: `<strong>${area.name}</strong> gündeme alındı.`,
+                    actionText: 'Geri Al',
+                    onAction: async () => {
+                        area.removeLogById(addedLog.id);
+                        await this.repository.syncArea(this.currentUser.uid, area);
+                        this.refreshUI();
+                        this.toast.show({ message: 'İşlem geri alındı.', duration: 2500 });
+                    }
+                });
+            }
+
+            async handleDetailedCheckIn(areaId, { date, note, nextStep }) {
+                const area = this.areas.find(a => a.id === areaId);
+                if (!area) return;
+
+                const addedLog = area.addLog(date, note);
+                area.nextStep = nextStep.trim();
+                if (area.isFrozen) area.isFrozen = false;
+
+                await this.repository.syncArea(this.currentUser.uid, area);
+                this.refreshUI();
+
+                this.toast.show({
+                    message: `<strong>${area.name}</strong> için kayıt işlendi.`,
+                    actionText: 'Geri Al',
+                    onAction: async () => {
+                        area.removeLogById(addedLog.id);
+                        await this.repository.syncArea(this.currentUser.uid, area);
+                        this.refreshUI();
+                    }
+                });
+            }
+
+            async handleDeleteLog(areaId, logId) {
+                const area = this.areas.find(a => a.id === areaId);
+                if (!area) return;
+
+                const removed = area.removeLogById(logId);
+                if (!removed) return;
+
+                await this.repository.syncArea(this.currentUser.uid, area);
+                this.ui.renderCheckInHistoryList(area);
+                this.refreshUI();
+                this.toast.show({ message: 'Geçmiş kaydı silindi ve metrikler güncellendi.', duration: 3000 });
             }
 
             async handleTogglePin(areaId) {
                 const area = this.areas.find(a => a.id === areaId);
                 if (!area) return;
                 area.isPinned = !area.isPinned;
-                await this.repository.togglePin(this.currentUser.uid, area.id, area.isPinned);
-                this.ui.renderDashboard(this.areas, this.sortCriteria);
+                await this.repository.syncArea(this.currentUser.uid, area);
+                this.refreshUI();
+            }
+
+            async handleToggleFreeze(areaId) {
+                const area = this.areas.find(a => a.id === areaId);
+                if (!area) return;
+                area.isFrozen = !area.isFrozen;
+                await this.repository.syncArea(this.currentUser.uid, area);
+                this.refreshUI();
+                this.toast.show({ 
+                    message: area.isFrozen 
+                        ? `<strong>${area.name}</strong> donduruldu. İhmal uyarısı vermeyecek.` 
+                        : `<strong>${area.name}</strong> tekrar aktif edildi.` 
+                });
             }
 
             async handleDeleteArea(areaId) {
-                if (!confirm('Bu alanı ve tüm geçmişini silmek istediğine emin misin?')) return;
+                if (!confirm('Bu alanı ve tüm geçmişini kalıcı olarak silmek istediğine emin misin?')) return;
                 await this.repository.delete(this.currentUser.uid, areaId);
                 this.areas = this.areas.filter(a => a.id !== areaId);
-                this.ui.renderDashboard(this.areas, this.sortCriteria);
+                this.refreshUI();
+                this.toast.show({ message: 'Alan silindi.', duration: 3000 });
+            }
+
+            handleSpinWheel() {
+                const picked = InsightEngine.pickWeightedArea(this.areas);
+                if (!picked) {
+                    this.toast.show({ message: 'Seçilebilecek aktif bir alan bulunmuyor.', type: 'error' });
+                    return;
+                }
+                this.ui.showWheelSuggestion(picked);
+            }
+
+            handleExportJSON() {
+                const exportData = {
+                    exportedAt: new Date().toISOString(),
+                    app: 'FocusPulse',
+                    areas: this.areas.map(a => a.toExportJSON())
+                };
+                const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `focuspulse-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                this.toast.show({ message: 'JSON yedeği indirildi.' });
+            }
+
+            async handleImportJSON(file) {
+                try {
+                    const text = await file.text();
+                    const parsed = JSON.parse(text);
+                    if (!Array.isArray(parsed.areas)) throw new Error('Geçersiz yedek formatı.');
+
+                    if (!confirm(`${parsed.areas.length} adet alan mevcut verilerinin üzerine eklenecek. Devam edilsin mi?`)) return;
+
+                    for (const item of parsed.areas) {
+                        const created = await this.repository.create(this.currentUser.uid, {
+                            name: item.name,
+                            color: item.color,
+                            targetCadenceDays: item.targetCadenceDays,
+                            nextStep: item.nextStep || '',
+                            isPinned: Boolean(item.isPinned),
+                            isFrozen: Boolean(item.isFrozen),
+                            logs: item.logs || []
+                        });
+                        this.areas.push(created);
+                    }
+                    this.refreshUI();
+                    this.toast.show({ message: `${parsed.areas.length} alan başarıyla içe aktarıldı.` });
+                } catch (err) {
+                    this.toast.show({ message: `Yedek yüklenemedi: ${err.message}`, type: 'error' });
+                }
             }
         }
 
         // ============================================================================
-        // 7. BOOTSTRAP & FIREBASE CONFIGURATION
+        // 9. BOOTSTRAP & FIREBASE CONFIGURATION
         // ============================================================================
         const firebaseConfig = {
             apiKey: "AIzaSyC3r1G85nuWWa77CHmGvQlLxYTGsnNr_Mk",
-  authDomain: "focuspl-82330.firebaseapp.com",
-  projectId: "focuspl-82330",
-  storageBucket: "focuspl-82330.firebasestorage.app",
-  messagingSenderId: "954396044349",
-  appId: "1:954396044349:web:3bcff11c18935472790e54"
+            authDomain: "focuspl-82330.firebaseapp.com",
+            projectId: "focuspl-82330",
+            storageBucket: "focuspl-82330.firebasestorage.app",
+            messagingSenderId: "954396044349",
+            appId: "1:954396044349:web:3bcff11c18935472790e54"
         };
 
         const firebaseApp = initializeApp(firebaseConfig);
